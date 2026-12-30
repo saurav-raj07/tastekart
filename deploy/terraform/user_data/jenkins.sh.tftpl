@@ -20,6 +20,8 @@ update_system() {
         git \
         unzip \
         java-21-amazon-corretto \
+        nodejs \
+        npm \
         docker
 }
 
@@ -31,6 +33,18 @@ configure_docker() {
     echo "Configuring Docker..."
     systemctl enable --now docker
     usermod -aG docker ec2-user
+}
+
+# ------------------------------------------------------------
+# 3. DOCKER COMPOSE V2 INSTALLATION
+# ------------------------------------------------------------
+
+install_docker_compose() {
+    echo "Installing Docker Compose plugin..."
+    sudo mkdir -p /usr/local/lib/docker/cli-plugins
+    sudo curl -L https://github.com/docker/compose/releases/download/v5.8.1/docker-compose-linux-x86_64 -o /tmp/docker-compose
+    sudo install -m 0755 /tmp/docker-compose /usr/local/lib/docker/cli-plugins/docker-compose
+    sudo rm -f /tmp/docker-compose
 }
 
 # ------------------------------------------------------------
@@ -67,10 +81,7 @@ install_terraform() {
     rm -rf "$TERRAFORM_DIR" "$TERRAFORM_ZIP"
     mkdir -p "$TERRAFORM_DIR"
     echo "https://releases.hashicorp.com/terraform/$${TERRAFORM_VERSION}/terraform_$${TERRAFORM_VERSION}_linux_amd64.zip"
-
-    curl -fsSL -o "$TERRAFORM_ZIP" \
-        "https://releases.hashicorp.com/terraform/$${TERRAFORM_VERSION}/terraform_$${TERRAFORM_VERSION}_linux_amd64.zip"
-
+    curl -fsSL -o "$TERRAFORM_ZIP" "https://releases.hashicorp.com/terraform/$${TERRAFORM_VERSION}/terraform_$${TERRAFORM_VERSION}_linux_amd64.zip"
     unzip -o "$TERRAFORM_ZIP" -d "$TERRAFORM_DIR"
     sudo install -o root -g root -m 0755 "$TERRAFORM_DIR/terraform" /usr/local/bin/terraform
     terraform version
@@ -165,7 +176,10 @@ validate_installations() {
     echo "Validating installed tools..."
 
     java -version
+    node --version
+    npm --version
     docker --version
+    docker compose version
     kubectl version --client
     helm version
 
@@ -174,6 +188,7 @@ validate_installations() {
     systemctl is-active jenkins
     echo "Checking Jenkins Docker access..."
     runuser -u jenkins -- docker version
+    runuser -u jenkins -- docker compose version
     echo "Bootstrap completed successfully!"
 }
 
@@ -183,6 +198,7 @@ validate_installations() {
 
 update_system
 configure_docker
+install_docker_compose
 install_jenkins
 install_aws_cli
 install_terraform
