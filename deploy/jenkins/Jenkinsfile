@@ -146,6 +146,17 @@ pipeline {
                         "s#REPLACE_WITH_ECR_REGISTRY#${ECR_REGISTRY}#g; s#:v1#:${IMAGE_TAG}#g" \
                         deploy/kubernetes/deployments.yaml
 
+                    CURRENT_LB_TYPE="$(kubectl -n tastekart get svc tastekart \
+                        -o jsonpath='{.metadata.annotations.service\\.beta\\.kubernetes\\.io/aws-load-balancer-type}' \
+                        2>/dev/null || true)"
+                    CURRENT_LB_HOST="$(kubectl -n tastekart get svc tastekart \
+                        -o jsonpath='{.status.loadBalancer.ingress[0].hostname}' \
+                        2>/dev/null || true)"
+                    if [[ "$CURRENT_LB_TYPE" == "external" && -z "$CURRENT_LB_HOST" ]]; then
+                        echo "Removing the pending external LoadBalancer Service before switching to an AWS NLB"
+                        kubectl -n tastekart delete svc tastekart --wait=true
+                    fi
+
                     kubectl apply -f deploy/kubernetes/namespace.yaml
                     kubectl apply -n tastekart -f deploy/kubernetes/configmap.yaml
                     kubectl apply -n tastekart -f deploy/kubernetes/services.yaml
