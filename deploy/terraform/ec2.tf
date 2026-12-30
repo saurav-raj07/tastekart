@@ -1,7 +1,7 @@
 resource "aws_instance" "jenkins" {
   count = var.enable_jenkins ? 1 : 0
 
-  ami                         = data.aws_ssm_parameter.ubuntu_ami.value
+  ami                         = data.aws_ssm_parameter.amazon_linux_ami.value
   instance_type               = var.jenkins_instance_type
   subnet_id                   = aws_subnet.public[0].id
   vpc_security_group_ids      = [aws_security_group.jenkins[0].id]
@@ -12,16 +12,11 @@ resource "aws_instance" "jenkins" {
   user_data = <<-EOF
     #!/bin/bash
     set -eux
-    apt-get update
-    apt-get install -y ca-certificates curl gnupg unzip openjdk-17-jre
-    install -m 0755 -d /etc/apt/keyrings
-    curl -fsSL https://download.docker.com/linux/ubuntu/gpg | gpg --dearmor -o /etc/apt/keyrings/docker.gpg
-    chmod a+r /etc/apt/keyrings/docker.gpg
-    echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.gpg] https://download.docker.com/linux/ubuntu $(. /etc/os-release && echo $VERSION_CODENAME) stable" > /etc/apt/sources.list.d/docker.list
-    curl -fsSL https://pkg.jenkins.io/debian-stable/jenkins.io-2023.key | tee /usr/share/keyrings/jenkins-keyring.asc > /dev/null
-    echo "deb [signed-by=/usr/share/keyrings/jenkins-keyring.asc] https://pkg.jenkins.io/debian-stable binary/" > /etc/apt/sources.list.d/jenkins.list
-    apt-get update
-    apt-get install -y docker-ce docker-ce-cli containerd.io jenkins
+    dnf update -y
+    dnf install -y ca-certificates curl wget git unzip java-17-amazon-corretto docker
+    wget -O /etc/yum.repos.d/jenkins.repo https://pkg.jenkins.io/redhat-stable/jenkins.repo
+    rpm --import https://pkg.jenkins.io/redhat-stable/jenkins.io-2023.key
+    dnf install -y jenkins
     usermod -aG docker jenkins
     systemctl enable --now docker
     systemctl enable --now jenkins
@@ -42,7 +37,7 @@ resource "aws_instance" "jenkins" {
 resource "aws_instance" "mongodb" {
   count = var.enable_mongodb ? 1 : 0
 
-  ami                    = data.aws_ssm_parameter.ubuntu_ami.value
+  ami                    = data.aws_ssm_parameter.amazon_linux_ami.value
   instance_type          = var.mongodb_instance_type
   subnet_id              = aws_subnet.private[0].id
   vpc_security_group_ids = [aws_security_group.mongodb[0].id]
@@ -51,14 +46,8 @@ resource "aws_instance" "mongodb" {
   user_data = <<-EOF
     #!/bin/bash
     set -eux
-    apt-get update
-    apt-get install -y ca-certificates curl gnupg
-    install -m 0755 -d /etc/apt/keyrings
-    curl -fsSL https://download.docker.com/linux/ubuntu/gpg | gpg --dearmor -o /etc/apt/keyrings/docker.gpg
-    chmod a+r /etc/apt/keyrings/docker.gpg
-    echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.gpg] https://download.docker.com/linux/ubuntu $(. /etc/os-release && echo $VERSION_CODENAME) stable" > /etc/apt/sources.list.d/docker.list
-    apt-get update
-    apt-get install -y docker-ce docker-ce-cli containerd.io
+    dnf update -y
+    dnf install -y ca-certificates curl wget docker
     systemctl enable --now docker
     docker volume create tastekart-mongo-data
     docker run -d --restart unless-stopped --name tastekart-mongo \

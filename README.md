@@ -105,7 +105,7 @@ For a backup, use `mongodump` against the MongoDB container. The AWS deployment 
 
 ## AWS infrastructure
 
-The repository includes Terraform for the capstone AWS foundation in [`deploy/terraform`](deploy/terraform): VPC networking, EKS, managed nodes, ECR repositories, an encrypted S3 state bucket, Jenkins EC2, and private MongoDB EC2.
+The repository includes Terraform for the capstone AWS foundation in [`deploy/terraform`](deploy/terraform): VPC networking, EKS, managed nodes, ECR repositories, an encrypted S3 state bucket, an Amazon Linux Jenkins EC2 instance (`m7i-flex.large` by default), and an Amazon Linux private MongoDB EC2 instance (`c7i-flex.large` by default).
 
 Run the local application with Docker Compose when developing. Use Terraform when preparing the AWS environment:
 

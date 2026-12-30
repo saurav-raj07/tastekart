@@ -1,9 +1,9 @@
-aws_region  = "ap-south-2"
-environment = "dev"
+aws_region  = "ap-southeast-2"
+environment = "prod"
 
 # Restrict these before applying in a real AWS account.
-jenkins_ssh_cidr = "203.0.113.10/32"
-jenkins_web_cidr = "203.0.113.10/32"
+jenkins_ssh_cidr = "<YOUR_IP>/32"
+jenkins_web_cidr = "<YOUR_IP>/32"
 
 # Use an existing EC2 key pair if SSH access is needed.
 key_pair_name = "tastekart-admin"

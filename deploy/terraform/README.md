@@ -7,8 +7,8 @@ This Terraform stack provisions the AWS foundation required by the capstone:
 - EKS control plane, managed node group, and core EKS add-ons
 - ECR repositories for the gateway and four backend services
 - Versioned, encrypted, private S3 bucket for Terraform state
-- Optional Jenkins controller EC2 instance with Docker, kubectl, and Jenkins
-- Optional private MongoDB EC2 instance reachable from EKS nodes
+- Optional Amazon Linux 2023 Jenkins controller EC2 instance (`m7i-flex.large` by default) with Docker, kubectl, and Jenkins
+- Optional Amazon Linux 2023 private MongoDB EC2 instance (`c7i-flex.large` by default) reachable from EKS nodes
 
 The stack does not deploy TasteKart to Kubernetes yet. The Jenkins pipeline, Kubernetes manifests, Prometheus, and Grafana should consume these outputs in the next delivery stage.
 
@@ -34,7 +34,7 @@ terraform init -migrate-state -backend-config=backend.hcl
 5. Configure kubectl using the output command:
 
 ```bash
-aws eks update-kubeconfig --region ap-south-2 --name tastekart-dev
+aws eks update-kubeconfig --region ap-southeast-2 --name tastekart-dev
 ```
 
 6. Retrieve the MongoDB connection string only when needed:

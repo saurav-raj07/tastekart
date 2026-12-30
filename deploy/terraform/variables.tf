@@ -1,7 +1,7 @@
 variable "aws_region" {
   description = "AWS region in which TasteKart is deployed."
   type        = string
-  default     = "ap-south-2"
+  default     = "ap-southeast-2"
 }
 
 variable "project_name" {
@@ -70,13 +70,13 @@ variable "eks_node_max_size" {
 variable "jenkins_instance_type" {
   description = "Instance type for the Jenkins controller."
   type        = string
-  default     = "t3.small"
+  default     = "m7i-flex.large"
 }
 
 variable "mongodb_instance_type" {
   description = "Instance type for the private MongoDB host."
   type        = string
-  default     = "t3.small"
+  default     = "c7i-flex.large"
 }
 
 variable "jenkins_ssh_cidr" {
