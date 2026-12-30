@@ -1,13 +1,78 @@
 #!/bin/bash
+# ============================================================
+# EC2 BOOTSTRAP: Docker + MongoDB
+# OS: Amazon Linux 2023
+# ============================================================
+
 set -eux
 
-dnf update -y
-dnf install -y ca-certificates curl-minimal wget docker
-systemctl enable --now docker
+# ------------------------------------------------------------
+# 1. SYSTEM UPDATE AND PREREQUISITES
+# ------------------------------------------------------------
 
-docker volume create tastekart-mongo-data
-docker run -d --restart unless-stopped --name tastekart-mongo \
-  -p 27017:27017 \
-  -e MONGO_INITDB_ROOT_USERNAME='${mongodb_root_username}' \
-  -e MONGO_INITDB_ROOT_PASSWORD='${mongodb_root_password}' \
-  -v tastekart-mongo-data:/data/db mongo:8.0
+update_system() {
+    echo "Updating system packages..."
+    dnf update -y
+    dnf install -y \
+        ca-certificates \
+        curl-minimal \
+        docker
+}
+
+# ------------------------------------------------------------
+# 2. DOCKER CONFIGURATION
+# ------------------------------------------------------------
+
+configure_docker() {
+    echo "Configuring Docker..."
+    systemctl enable --now docker
+    usermod -aG docker ec2-user
+}
+
+# ------------------------------------------------------------
+# 3. CREATE MONGODB VOLUME
+# ------------------------------------------------------------
+
+create_mongodb_volume() {
+    echo "Creating MongoDB data volume..."
+    docker volume create tastekart-mongo-data
+}
+
+# ------------------------------------------------------------
+# 4. DEPLOY MONGODB CONTAINER
+# ------------------------------------------------------------
+
+deploy_mongodb() {
+    echo "Starting MongoDB container..."
+
+    docker run -d \
+        --restart unless-stopped \
+        --name tastekart-mongo \
+        -p 27017:27017 \
+        -e MONGO_INITDB_ROOT_USERNAME='${mongodb_root_username}' \
+        -e MONGO_INITDB_ROOT_PASSWORD='${mongodb_root_password}' \
+        -v tastekart-mongo-data:/data/db \
+        mongo:8.0
+}
+
+# ------------------------------------------------------------
+# 5. VALIDATE INSTALLATION
+# ------------------------------------------------------------
+
+validate_installation() {
+    echo "Validating MongoDB deployment..."
+    docker --version
+    docker ps
+    docker exec tastekart-mongo mongosh --eval "db.adminCommand('ping')"
+    echo "MongoDB deployment completed successfully!"
+}
+
+# ============================================================
+# MAIN EXECUTION
+# ============================================================
+
+update_system
+configure_docker
+create_mongodb_volume
+deploy_mongodb
+validate_installation

@@ -1,23 +1,99 @@
 #!/bin/bash
+# ============================================================
+# EC2 BOOTSTRAP: Jenkins + Docker + kubectl + Helm
+# OS: Amazon Linux 2023
+# ============================================================
+
 set -eux
 
-dnf update -y
-dnf install -y ca-certificates curl-minimal wget git unzip java-21-amazon-corretto docker
+# ------------------------------------------------------------
+# 1. SYSTEM UPDATE AND PREREQUISITES
+# ------------------------------------------------------------
 
-wget -O /etc/yum.repos.d/jenkins.repo https://pkg.jenkins.io/rpm-stable/jenkins.repo
-rpm --import https://pkg.jenkins.io/rpm-stable/jenkins.io-2026.key
-dnf install -y jenkins
+update_system() {
+    echo "Updating system packages..."
+    dnf update -y
+    dnf install -y \
+        ca-certificates \
+        curl-minimal \
+        wget \
+        git \
+        unzip \
+        java-21-amazon-corretto \
+        docker
+}
 
-usermod -aG docker ec2-user
-usermod -aG docker jenkins
-systemctl enable --now docker
-systemctl enable --now jenkins
+# ------------------------------------------------------------
+# 2. DOCKER CONFIGURATION
+# ------------------------------------------------------------
 
-#install Kubectl
-curl -LO "https://dl.k8s.io/release/$(curl -L -s https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl"
-install -o root -g root -m 0755 kubectl /usr/local/bin/kubectl
-kubectl version --client
+configure_docker() {
+    echo "Configuring Docker..."
+    systemctl enable --now docker
+    usermod -aG docker ec2-user
+}
 
-#install helm
-curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash
-helm version
+# ------------------------------------------------------------
+# 3. JENKINS INSTALLATION
+# ------------------------------------------------------------
+
+install_jenkins() {
+    echo "Installing Jenkins..."
+    wget -O /etc/yum.repos.d/jenkins.repo https://pkg.jenkins.io/rpm-stable/jenkins.repo
+    rpm --import https://pkg.jenkins.io/rpm-stable/jenkins.io-2026.key
+    dnf install -y jenkins
+    usermod -aG docker jenkins
+    systemctl enable --now jenkins
+}
+
+# ------------------------------------------------------------
+# 4. KUBECTL INSTALLATION
+# ------------------------------------------------------------
+
+install_kubectl() {
+    echo "Installing kubectl..."
+    K8S_VERSION=$(curl -L -s https://dl.k8s.io/release/stable.txt)
+    curl -LO "https://dl.k8s.io/release/${K8S_VERSION}/bin/linux/amd64/kubectl"
+    install -o root -g root -m 0755 kubectl /usr/local/bin/kubectl
+    rm -f kubectl
+}
+
+# ------------------------------------------------------------
+# 5. HELM INSTALLATION
+# ------------------------------------------------------------
+
+install_helm() {
+    echo "Installing Helm..."
+    curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash
+}
+
+# ------------------------------------------------------------
+# 6. VALIDATE INSTALLATIONS
+# ------------------------------------------------------------
+
+validate_installations() {
+    echo "Validating installed tools..."
+
+    java -version
+    docker --version
+    kubectl version --client
+    helm version
+
+    echo "Checking services..."
+    systemctl is-active docker
+    systemctl is-active jenkins
+    echo "Checking Jenkins Docker access..."
+    runuser -u jenkins -- docker version
+    echo "Bootstrap completed successfully!"
+}
+
+# ============================================================
+# MAIN EXECUTION
+# ============================================================
+
+update_system
+configure_docker
+install_jenkins
+install_kubectl
+install_helm
+validate_installations
