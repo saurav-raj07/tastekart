@@ -143,7 +143,33 @@ terraform output -raw jenkins_admin_password
 terraform output -raw jenkins_url
 ```
 
-The repository now includes a root [`Jenkinsfile`](Jenkinsfile). Configure Jenkins as a Multibranch Pipeline or Pipeline from SCM pointing to this repository; Jenkins will automatically clone the configured branch into its workspace and run the versioned pipeline. The current pipeline checks out the repository and runs application validation. Docker/ECR and Kubernetes deployment stages can be added to this same file next.
+The repository includes [`deploy/jenkins/Jenkinsfile`](deploy/jenkins/Jenkinsfile) and a standalone [`tastekart-deployment-end-to-end-pipeline.sh`](deploy/jenkins/tastekart-deployment-end-to-end-pipeline.sh) script. Run the script with Jenkins administrator credentials to create or update one regular Pipeline job through the Jenkins REST API; no Multibranch job, seed job, or Jenkins user-data change is required. The current pipeline checks out the repository and runs application validation. Docker/ECR and Kubernetes deployment stages can be added to this same file next.
+
+### Create the Jenkins Pipeline job
+
+From the repository root, run the standalone script:
+
+```bash
+chmod +x deploy/jenkins/tastekart-deployment-end-to-end-pipeline.sh
+./deploy/jenkins/tastekart-deployment-end-to-end-pipeline.sh
+```
+
+The script automatically reads the Jenkins URL, administrator username, and generated administrator password from the Terraform state under `deploy/terraform`. It then creates or updates the regular `tastekart-deployment-pipeline` job through the Jenkins REST API. The job checks out the configured Git branch, reads `deploy/jenkins/Jenkinsfile`, and polls for new commits every five minutes.
+
+If Terraform state is not available locally, provide Jenkins credentials explicitly:
+
+```bash
+export JENKINS_URL="http://<JENKINS_PUBLIC_IP>:8080"
+export JENKINS_USER="sauravadmin"
+export JENKINS_API_TOKEN="<YOUR_JENKINS_API_TOKEN>"
+./deploy/jenkins/tastekart-deployment-end-to-end-pipeline.sh
+```
+
+The pipeline job was created successfully through the REST API. The Jenkins Stage View evidence is available here:
+
+![TasteKart Jenkins pipeline Stage View](evidence/jenkins/Pipeline-created-in-jenkins.png)
+
+The screenshot records the initial pipeline run. The job and checkout stages were created successfully; the later build, ECR, Kubernetes, and health-check stages shown in the screenshot require the remaining deployment implementation and configuration.
 
 ## API overview
 
