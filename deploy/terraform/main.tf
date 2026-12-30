@@ -13,6 +13,12 @@ resource "random_password" "mongodb_root" {
   special = true
 }
 
+resource "random_password" "jenkins_admin" {
+  count   = var.enable_jenkins ? 1 : 0
+  length  = 32
+  special = false
+}
+
 locals {
   name = "${var.project_name}-${var.environment}"
 

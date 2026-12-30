@@ -26,6 +26,19 @@ output "jenkins_public_ip" {
   value = var.enable_jenkins ? aws_instance.jenkins[0].public_ip : null
 }
 
+output "jenkins_admin_username" {
+  value = var.enable_jenkins ? var.jenkins_admin_username : null
+}
+
+output "jenkins_admin_password" {
+  value     = var.enable_jenkins ? random_password.jenkins_admin[0].result : null
+  sensitive = true
+}
+
+output "jenkins_admin_secret_arn" {
+  value = var.enable_jenkins ? aws_secretsmanager_secret.jenkins_admin[0].arn : null
+}
+
 output "mongodb_private_ip" {
   value = var.enable_mongodb ? aws_instance.mongodb[0].private_ip : null
 }

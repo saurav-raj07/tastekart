@@ -43,23 +43,93 @@ install_jenkins() {
     rpm --import https://pkg.jenkins.io/rpm-stable/jenkins.io-2026.key
     dnf install -y jenkins
     usermod -aG docker jenkins
+}
+
+# ------------------------------------------------------------
+# 4. AWS CLI INSTALLATION
+# ------------------------------------------------------------
+
+install_aws_cli() {
+    echo "Checking AWS CLI..."
+    if ! command -v aws >/dev/null 2>&1; then
+        dnf install -y awscli-2
+    fi
+}
+
+# ------------------------------------------------------------
+# 5. JENKINS CONFIGURATION AS CODE
+# ------------------------------------------------------------
+
+configure_jenkins() {
+    echo "Configuring Jenkins with JCasC..."
+
+    mkdir -p /var/lib/jenkins/casc_configs
+
+    cat > /opt/jenkins-plugins.txt <<'PLUGINS'
+${jenkins_plugins}
+PLUGINS
+
+    PLUGIN_MANAGER_VERSION="2.16.0"
+    PLUGIN_MANAGER_JAR="/opt/jenkins-plugin-manager.jar"
+
+    curl -fsSL -o "$PLUGIN_MANAGER_JAR" \
+        "https://github.com/jenkinsci/plugin-installation-manager-tool/releases/download/$${PLUGIN_MANAGER_VERSION}/jenkins-plugin-manager-$${PLUGIN_MANAGER_VERSION}.jar"
+
+    java -jar "$PLUGIN_MANAGER_JAR" \
+        --war /usr/share/java/jenkins.war \
+        --plugin-file /opt/jenkins-plugins.txt \
+        --plugin-download-directory /var/lib/jenkins/plugins
+
+    chown -R jenkins:jenkins /var/lib/jenkins/plugins
+
+    JENKINS_ADMIN_PASSWORD="$(aws secretsmanager get-secret-value \
+        --secret-id '${jenkins_admin_secret_arn}' \
+        --query SecretString \
+        --output text)"
+
+    cat > /var/lib/jenkins/casc_configs/jenkins.yaml <<EOF
+jenkins:
+  systemMessage: "TasteKart Jenkins - managed by Terraform"
+  securityRealm:
+    local:
+      allowsSignup: false
+      enableCaptcha: false
+      users:
+        - id: "${jenkins_admin_username}"
+          password: "$JENKINS_ADMIN_PASSWORD"
+  authorizationStrategy:
+    loggedInUsersCanDoAnything:
+      allowAnonymousRead: false
+EOF
+
+    chown -R jenkins:jenkins /var/lib/jenkins/casc_configs
+    chmod 600 /var/lib/jenkins/casc_configs/jenkins.yaml
+
+    mkdir -p /etc/systemd/system/jenkins.service.d
+    cat > /etc/systemd/system/jenkins.service.d/10-jcasc.conf <<'SYSTEMD'
+[Service]
+Environment="JAVA_OPTS=-Djenkins.install.runSetupWizard=false"
+Environment="CASC_JENKINS_CONFIG=/var/lib/jenkins/casc_configs/jenkins.yaml"
+SYSTEMD
+
+    systemctl daemon-reload
     systemctl enable --now jenkins
 }
 
 # ------------------------------------------------------------
-# 4. KUBECTL INSTALLATION
+# 6. KUBECTL INSTALLATION
 # ------------------------------------------------------------
 
 install_kubectl() {
     echo "Installing kubectl..."
     K8S_VERSION=$(curl -L -s https://dl.k8s.io/release/stable.txt)
-    curl -LO "https://dl.k8s.io/release/${K8S_VERSION}/bin/linux/amd64/kubectl"
+    curl -LO "https://dl.k8s.io/release/$${K8S_VERSION}/bin/linux/amd64/kubectl"
     install -o root -g root -m 0755 kubectl /usr/local/bin/kubectl
     rm -f kubectl
 }
 
 # ------------------------------------------------------------
-# 5. HELM INSTALLATION
+# 7. HELM INSTALLATION
 # ------------------------------------------------------------
 
 install_helm() {
@@ -68,7 +138,7 @@ install_helm() {
 }
 
 # ------------------------------------------------------------
-# 6. VALIDATE INSTALLATIONS
+# 8. VALIDATE INSTALLATIONS
 # ------------------------------------------------------------
 
 validate_installations() {
@@ -94,6 +164,8 @@ validate_installations() {
 update_system
 configure_docker
 install_jenkins
+install_aws_cli
 install_kubectl
 install_helm
+configure_jenkins
 validate_installations

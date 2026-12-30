@@ -73,6 +73,12 @@ variable "jenkins_instance_type" {
   default     = "m7i-flex.large"
 }
 
+variable "jenkins_admin_username" {
+  description = "Initial Jenkins administrator username created by JCasC."
+  type        = string
+  default     = "sauravadmin"
+}
+
 variable "mongodb_instance_type" {
   description = "Instance type for the private MongoDB host."
   type        = string

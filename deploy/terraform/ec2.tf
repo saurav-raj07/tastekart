@@ -9,7 +9,13 @@ resource "aws_instance" "jenkins" {
   key_name                    = var.key_pair_name == "" ? null : var.key_pair_name
   associate_public_ip_address = true
 
-  user_data = templatefile("${path.module}/user_data/jenkins.sh.tftpl", {})
+  user_data = templatefile("${path.module}/user_data/jenkins.sh.tftpl", {
+    jenkins_admin_secret_arn = aws_secretsmanager_secret.jenkins_admin[0].arn
+    jenkins_admin_username   = var.jenkins_admin_username
+    jenkins_plugins          = file("${path.module}/jenkins/plugins.txt")
+  })
+
+  depends_on = [aws_iam_role_policy.jenkins]
 
   root_block_device {
     volume_type = "gp3"

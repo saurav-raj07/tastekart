@@ -1,0 +1,37 @@
+# Pipeline and build orchestration
+workflow-aggregator
+pipeline-stage-view
+build-pipeline-plugin
+pipeline-utility-steps
+
+# Source control and GitHub integration
+git
+github
+github-branch-source
+ssh-agent
+
+# Credentials and AWS integration
+credentials
+plain-credentials
+credentials-binding
+aws-credentials
+pipeline-aws
+amazon-ecr
+
+# Docker
+docker-workflow
+
+# Kubernetes and cluster deployment
+kubernetes
+kubernetes-cli
+kubernetes-credentials
+
+# Jenkins configuration and administration
+configuration-as-code
+job-dsl
+rebuild
+
+# Test reporting and workspace maintenance
+junit
+timestamper
+ws-cleanup
