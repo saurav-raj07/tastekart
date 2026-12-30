@@ -1,6 +1,6 @@
 # TasteKart
 
-TasteKart is a food-delivery web application used for an end-to-end DevOps capstone. Customers can browse restaurants, manage a cart, save delivery addresses, place orders, and simulate UPI payment. Partners can manage restaurants, menus, and order status. An admin view lists partner restaurants.
+TasteKart is a food-delivery web application. Customers can browse restaurants, manage a cart, save delivery addresses, place orders, and simulate UPI payment. Partners can manage restaurants, menus, and order status. An admin view lists partner restaurants.
 
 The frontend is built with vanilla HTML, CSS, and JavaScript. The backend is built with FastAPI and MongoDB, with an API gateway serving the frontend and forwarding browser requests to the internal services.
 
@@ -105,19 +105,42 @@ For a backup, use `mongodump` against the MongoDB container. The AWS deployment 
 
 ## AWS infrastructure
 
-The repository includes Terraform for the capstone AWS foundation in [`deploy/terraform`](deploy/terraform): VPC networking, EKS, managed nodes, ECR repositories, an encrypted S3 state bucket, an Amazon Linux Jenkins EC2 instance (`m7i-flex.large` by default), and an Amazon Linux private MongoDB EC2 instance (`c7i-flex.large` by default).
+I use Terraform in [`deploy/terraform`](deploy/terraform) to provision the AWS infrastructure that runs TasteKart: VPC networking, EKS 1.36, managed nodes, ECR repositories, an encrypted S3 state bucket, an Amazon Linux Jenkins EC2 instance (`m7i-flex.large` by default), and an Amazon Linux private MongoDB EC2 instance (`c7i-flex.large` by default).
 
-Run the local application with Docker Compose when developing. Use Terraform when preparing the AWS environment:
+Run the local application with Docker Compose when developing. Use Terraform when preparing the AWS environment. The configured environment is `prod` in `ap-southeast-2`:
 
 ```bash
 cd deploy/terraform
-cp terraform.tfvars.example terraform.tfvars
-terraform init -backend=false
+terraform init
 terraform plan -var-file=terraform.tfvars
 terraform apply -var-file=terraform.tfvars
 ```
 
-Read [`deploy/terraform/README.md`](deploy/terraform/README.md) before applying. The Terraform stack creates billable AWS resources and currently provisions infrastructure only; the Jenkins pipeline, Kubernetes application manifests, Prometheus, and Grafana are separate capstone deliverables.
+I keep the detailed AWS setup instructions in [`deploy/terraform/README.md`](deploy/terraform/README.md). The Terraform configuration creates billable AWS resources and stores the Terraform state in S3.
+
+## Automated Jenkins provisioning
+
+Jenkins is provisioned automatically by Terraform and EC2 user-data. No package installation or Jenkins setup wizard interaction is required after SSH access is available.
+
+Terraform creates the Jenkins EC2 instance, IAM instance profile, and an AWS Secrets Manager secret for the generated administrator password. The user-data template at [`deploy/terraform/user_data/jenkins.sh.tftpl`](deploy/terraform/user_data/jenkins.sh.tftpl) then:
+
+- Installs Java 21, Docker, Git, AWS CLI, kubectl, and Helm on Amazon Linux 2023.
+- Installs Jenkins using the RPM repository and current Jenkins signing key.
+- Adds both `ec2-user` and `jenkins` to the Docker group.
+- Reads the generated Jenkins administrator password from Secrets Manager.
+- Installs the plugin list from [`deploy/terraform/jenkins/plugins.txt`](deploy/terraform/jenkins/plugins.txt), including Pipeline, Git/GitHub, AWS credentials, ECR, Docker, Kubernetes, credentials, testing, and workspace plugins.
+- Creates the Jenkins administrator and security configuration with Jenkins Configuration as Code (JCasC).
+- Disables the initial Jenkins setup wizard and starts Jenkins automatically.
+
+Retrieve the generated login details from Terraform:
+
+```bash
+terraform output -raw jenkins_admin_username
+terraform output -raw jenkins_admin_password
+terraform output -raw jenkins_url
+```
+
+The Jenkins application pipeline and Kubernetes deployment manifests are still separate implementation deliverables. The Jenkins host and its tools/plugins are fully provisioned by Terraform and user-data.
 
 ## API overview
 
@@ -188,7 +211,7 @@ git diff --check
 - This is a local demo, not a production payment system. The UPI flow marks an order as paid without contacting a payment provider.
 - The default CORS policy is permissive for local development.
 - Authentication tokens are stored in browser `localStorage` for simplicity.
-- There is currently no automated test suite; use the health endpoint and manually exercise customer, partner, and admin flows after changes. Automated tests remain a planned capstone deliverable.
+- There is currently no automated test suite; use the health endpoint and manually exercise customer, partner, and admin flows after changes. Automated tests remain a planned production-readiness deliverable.
 - The root `.env` and macOS `.DS_Store` files are ignored local artifacts and are not part of the application build.
 
 ## License
