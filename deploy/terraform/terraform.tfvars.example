@@ -1,0 +1,15 @@
+aws_region  = "ap-south-2"
+environment = "dev"
+
+# Restrict these before applying in a real AWS account.
+jenkins_ssh_cidr = "203.0.113.10/32"
+jenkins_web_cidr = "203.0.113.10/32"
+
+# Use an existing EC2 key pair if SSH access is needed.
+key_pair_name = "tastekart-admin"
+
+# Adjust for your budget and AWS account limits.
+eks_node_instance_types = ["t3.medium"]
+eks_node_desired_size   = 2
+eks_node_min_size       = 2
+eks_node_max_size       = 4

@@ -7,3 +7,9 @@ frontend/node_modules
 database/*.sqlite
 __pycache__/
 *.py[cod]
+.terraform/
+*.tfstate
+*.tfstate.*
+crash.log
+crash.*.log
+terraform.tfvars

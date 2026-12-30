@@ -1,0 +1,4 @@
+# The bucket name is printed by the first local-state apply.
+bucket = "tastekart-dev-tfstate-REPLACE_ME"
+key    = "tastekart/dev/terraform.tfstate"
+region = "ap-south-2"

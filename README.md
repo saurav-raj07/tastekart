@@ -1,6 +1,6 @@
 # TasteKart
 
-TasteKart is a local food-delivery demo. Customers can browse restaurants, manage a cart, save delivery addresses, place orders, and simulate UPI payment. Partners can manage restaurants, menus, and order status. An admin view lists partner restaurants.
+TasteKart is a food-delivery web application used for an end-to-end DevOps capstone. Customers can browse restaurants, manage a cart, save delivery addresses, place orders, and simulate UPI payment. Partners can manage restaurants, menus, and order status. An admin view lists partner restaurants.
 
 The frontend is built with vanilla HTML, CSS, and JavaScript. The backend is built with FastAPI and MongoDB, with an API gateway serving the frontend and forwarding browser requests to the internal services.
 
@@ -41,6 +41,7 @@ All browser API calls use the `/api/...` gateway contract. Internal services req
 - Docker Desktop with Docker Compose
 - Git
 - Optional: a Mappls access token for address autocomplete
+- AWS CLI and Terraform for AWS infrastructure deployment
 
 ## Run with Docker
 
@@ -100,7 +101,23 @@ The data is deleted only when the volume is explicitly removed, for example:
 docker compose down -v
 ```
 
-For a backup, use `mongodump` against the MongoDB container or configure a regular MongoDB backup process before testing destructive changes.
+For a backup, use `mongodump` against the MongoDB container. The AWS deployment uses a separate private MongoDB EC2 host; its connection string is an output of the Terraform stack.
+
+## AWS infrastructure
+
+The repository includes Terraform for the capstone AWS foundation in [`deploy/terraform`](deploy/terraform): VPC networking, EKS, managed nodes, ECR repositories, an encrypted S3 state bucket, Jenkins EC2, and private MongoDB EC2.
+
+Run the local application with Docker Compose when developing. Use Terraform when preparing the AWS environment:
+
+```bash
+cd deploy/terraform
+cp terraform.tfvars.example terraform.tfvars
+terraform init -backend=false
+terraform plan -var-file=terraform.tfvars
+terraform apply -var-file=terraform.tfvars
+```
+
+Read [`deploy/terraform/README.md`](deploy/terraform/README.md) before applying. The Terraform stack creates billable AWS resources and currently provisions infrastructure only; the Jenkins pipeline, Kubernetes application manifests, Prometheus, and Grafana are separate capstone deliverables.
 
 ## API overview
 
@@ -171,7 +188,7 @@ git diff --check
 - This is a local demo, not a production payment system. The UPI flow marks an order as paid without contacting a payment provider.
 - The default CORS policy is permissive for local development.
 - Authentication tokens are stored in browser `localStorage` for simplicity.
-- There is currently no automated test suite; use the health endpoint and manually exercise customer, partner, and admin flows after changes.
+- There is currently no automated test suite; use the health endpoint and manually exercise customer, partner, and admin flows after changes. Automated tests remain a planned capstone deliverable.
 - The root `.env` and macOS `.DS_Store` files are ignored local artifacts and are not part of the application build.
 
 ## License
