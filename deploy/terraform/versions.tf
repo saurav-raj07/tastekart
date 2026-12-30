@@ -15,7 +15,7 @@ terraform {
   # Configure this backend during bootstrap with deploy/terraform/backend.hcl.example.
   # The S3 bucket itself is created by this stack, so the first `terraform apply`
   # uses local state. Migrate the state to S3 immediately afterwards.
-  #  backend "s3" {}
+  backend "s3" {}
 }
 
 provider "aws" {

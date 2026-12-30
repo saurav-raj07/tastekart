@@ -10,10 +10,10 @@ __pycache__/
 .terraform/
 *.tfstate
 *.tfstate.*
+terraform.tfstate.backup
 crash.log
 crash.*.log
 terraform.tfvars
 *.tfplan
 *.log
 *.pem
-backend.hcl
