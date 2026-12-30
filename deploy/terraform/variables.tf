@@ -13,7 +13,7 @@ variable "project_name" {
 variable "environment" {
   description = "Deployment environment name."
   type        = string
-  default     = "dev"
+  default     = "prod"
 }
 
 variable "vpc_cidr" {
@@ -43,7 +43,7 @@ variable "private_subnet_cidrs" {
 variable "eks_version" {
   description = "Kubernetes version for the EKS control plane and managed node group."
   type        = string
-  default     = "1.31"
+  default     = "1.36"
 }
 
 variable "eks_node_instance_types" {
