@@ -1,0 +1,23 @@
+#!/bin/bash
+set -eux
+
+dnf update -y
+dnf install -y ca-certificates curl-minimal wget git unzip java-21-amazon-corretto docker
+
+wget -O /etc/yum.repos.d/jenkins.repo https://pkg.jenkins.io/rpm-stable/jenkins.repo
+rpm --import https://pkg.jenkins.io/rpm-stable/jenkins.io-2026.key
+dnf install -y jenkins
+
+usermod -aG docker ec2-user
+usermod -aG docker jenkins
+systemctl enable --now docker
+systemctl enable --now jenkins
+
+#install Kubectl
+curl -LO "https://dl.k8s.io/release/$(curl -L -s https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl"
+install -o root -g root -m 0755 kubectl /usr/local/bin/kubectl
+kubectl version --client
+
+#install helm
+curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash
+helm version

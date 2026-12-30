@@ -1,0 +1,13 @@
+#!/bin/bash
+set -eux
+
+dnf update -y
+dnf install -y ca-certificates curl-minimal wget docker
+systemctl enable --now docker
+
+docker volume create tastekart-mongo-data
+docker run -d --restart unless-stopped --name tastekart-mongo \
+  -p 27017:27017 \
+  -e MONGO_INITDB_ROOT_USERNAME='${mongodb_root_username}' \
+  -e MONGO_INITDB_ROOT_PASSWORD='${mongodb_root_password}' \
+  -v tastekart-mongo-data:/data/db mongo:8.0

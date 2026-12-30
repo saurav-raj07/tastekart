@@ -9,21 +9,7 @@ resource "aws_instance" "jenkins" {
   key_name                    = var.key_pair_name == "" ? null : var.key_pair_name
   associate_public_ip_address = true
 
-  user_data = <<-EOF
-    #!/bin/bash
-    set -eux
-    dnf update -y
-    dnf install -y ca-certificates curl wget git unzip java-17-amazon-corretto docker
-    wget -O /etc/yum.repos.d/jenkins.repo https://pkg.jenkins.io/redhat-stable/jenkins.repo
-    rpm --import https://pkg.jenkins.io/redhat-stable/jenkins.io-2023.key
-    dnf install -y jenkins
-    usermod -aG docker jenkins
-    systemctl enable --now docker
-    systemctl enable --now jenkins
-    curl -LO "https://dl.k8s.io/release/$(curl -L -s https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl"
-    install -o root -g root -m 0755 kubectl /usr/local/bin/kubectl
-    rm kubectl
-  EOF
+  user_data = templatefile("${path.module}/user_data/jenkins.sh.tftpl", {})
 
   root_block_device {
     volume_type = "gp3"
@@ -43,19 +29,10 @@ resource "aws_instance" "mongodb" {
   vpc_security_group_ids = [aws_security_group.mongodb[0].id]
   key_name               = var.key_pair_name == "" ? null : var.key_pair_name
 
-  user_data = <<-EOF
-    #!/bin/bash
-    set -eux
-    dnf update -y
-    dnf install -y ca-certificates curl wget docker
-    systemctl enable --now docker
-    docker volume create tastekart-mongo-data
-    docker run -d --restart unless-stopped --name tastekart-mongo \
-      -p 27017:27017 \
-      -e MONGO_INITDB_ROOT_USERNAME='${var.mongodb_root_username}' \
-      -e MONGO_INITDB_ROOT_PASSWORD='${random_password.mongodb_root.result}' \
-      -v tastekart-mongo-data:/data/db mongo:8.0
-  EOF
+  user_data = templatefile("${path.module}/user_data/mongodb.sh.tftpl", {
+    mongodb_root_username = var.mongodb_root_username
+    mongodb_root_password = random_password.mongodb_root.result
+  })
 
   root_block_device {
     volume_type = "gp3"
