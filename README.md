@@ -143,7 +143,7 @@ terraform output -raw jenkins_admin_password
 terraform output -raw jenkins_url
 ```
 
-The repository includes [`deploy/jenkins/Jenkinsfile`](deploy/jenkins/Jenkinsfile) and a standalone [`tastekart-deployment-end-to-end-pipeline.sh`](deploy/jenkins/tastekart-deployment-end-to-end-pipeline.sh) script. Run the script with Jenkins administrator credentials to create or update one regular Pipeline job through the Jenkins REST API; no Multibranch job, seed job, or Jenkins user-data change is required. The current pipeline checks out the repository and runs application validation. Docker/ECR and Kubernetes deployment stages can be added to this same file next.
+The repository includes [`deploy/jenkins/Jenkinsfile`](deploy/jenkins/Jenkinsfile) and a standalone [`tastekart-deployment-end-to-end-pipeline.sh`](deploy/jenkins/tastekart-deployment-end-to-end-pipeline.sh) script. Run the script with Jenkins administrator credentials to create or update one regular Pipeline job through the Jenkins REST API; no Multibranch job, seed job, or Jenkins user-data change is required. The current pipeline checks out the repository, runs application validation, builds the five Docker images, and pushes them to ECR. Kubernetes deployment stages can be added to this same file next.
 
 ### Create the Jenkins Pipeline job
 
