@@ -130,6 +130,7 @@ Terraform creates the Jenkins EC2 instance, IAM instance profile, and an AWS Sec
 - Creates the Jenkins administrator and security configuration with Jenkins Configuration as Code (JCasC).
 - Disables the initial Jenkins setup wizard and starts Jenkins automatically.
 - Grants the Jenkins IAM role access to the EKS cluster through an EKS access entry and `AmazonEKSClusterAdminPolicy`.
+- Creates a shared kubeconfig at `/etc/kubernetes/tastekart-kubeconfig` for both `ec2-user` and `jenkins` through the `k8s-users` Linux group.
 
 Retrieve the generated login details from Terraform:
 

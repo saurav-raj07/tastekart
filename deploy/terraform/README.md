@@ -13,6 +13,7 @@ I use Terraform to provision the AWS infrastructure required to run TasteKart:
 - Automated Jenkins plugin installation from `jenkins/plugins.txt`
 - Terraform installed on the Jenkins VM for pipeline-driven infrastructure changes
 - EKS access entry and cluster-admin access for the Jenkins IAM role
+- Shared EKS kubeconfig access for both `ec2-user` and `jenkins`
 
 The stack provisions the AWS foundation and the application Secret. The Jenkins pipeline consumes these resources to build/push ECR images, deploy the Kubernetes manifests, and run a post-deployment health check. Prometheus and Grafana remain follow-up monitoring deliverables.
 

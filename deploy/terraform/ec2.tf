@@ -13,9 +13,16 @@ resource "aws_instance" "jenkins" {
     jenkins_admin_secret_arn = aws_secretsmanager_secret.jenkins_admin[0].arn
     jenkins_admin_username   = var.jenkins_admin_username
     jenkins_plugins          = file("${path.module}/jenkins/plugins.txt")
+    aws_region               = var.aws_region
+    eks_cluster_name         = aws_eks_cluster.this.name
   })
 
-  depends_on = [aws_iam_role_policy.jenkins]
+  depends_on = [
+    aws_iam_role_policy.jenkins,
+    aws_eks_cluster.this,
+    aws_eks_access_entry.jenkins,
+    aws_eks_access_policy_association.jenkins,
+  ]
 
   root_block_device {
     volume_type = "gp3"

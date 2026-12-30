@@ -125,6 +125,14 @@ resource "aws_security_group" "mongodb" {
     security_groups = [aws_security_group.eks_nodes.id]
   }
 
+  ingress {
+    description = "MongoDB from EKS private subnets"
+    protocol    = "tcp"
+    from_port   = 27017
+    to_port     = 27017
+    cidr_blocks = var.private_subnet_cidrs
+  }
+
   dynamic "ingress" {
     for_each = var.enable_jenkins ? [1] : []
     content {
@@ -132,6 +140,17 @@ resource "aws_security_group" "mongodb" {
       protocol        = "tcp"
       from_port       = 27017
       to_port         = 27017
+      security_groups = [aws_security_group.jenkins[0].id]
+    }
+  }
+
+  dynamic "ingress" {
+    for_each = var.enable_jenkins ? [1] : []
+    content {
+      description     = "SSH from Jenkins bastion"
+      protocol        = "tcp"
+      from_port       = 22
+      to_port         = 22
       security_groups = [aws_security_group.jenkins[0].id]
     }
   }

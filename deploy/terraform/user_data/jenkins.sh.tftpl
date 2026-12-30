@@ -169,7 +169,38 @@ install_helm() {
 }
 
 # ------------------------------------------------------------
-# 8. VALIDATE INSTALLATIONS
+# 8. SHARED EKS ACCESS FOR EC2-USER AND JENKINS
+# ------------------------------------------------------------
+
+configure_shared_kubeconfig() {
+    echo "Configuring shared EKS kubeconfig access..."
+
+    groupadd --system k8s-users 2>/dev/null || true
+    usermod -aG k8s-users ec2-user
+    usermod -aG k8s-users jenkins
+
+    install -d -o root -g k8s-users -m 0750 /etc/kubernetes
+
+    runuser -u jenkins -- aws eks update-kubeconfig \
+        --region "${aws_region}" \
+        --name "${eks_cluster_name}" \
+        --kubeconfig /tmp/tastekart-kubeconfig
+
+    install -o root -g k8s-users -m 0640 \
+        /tmp/tastekart-kubeconfig /etc/kubernetes/tastekart-kubeconfig
+    rm -f /tmp/tastekart-kubeconfig
+
+    mkdir -p /etc/systemd/system/jenkins.service.d
+    cat > /etc/systemd/system/jenkins.service.d/20-kubeconfig.conf <<'SYSTEMD'
+[Service]
+Environment="KUBECONFIG=/etc/kubernetes/tastekart-kubeconfig"
+SYSTEMD
+
+    systemctl daemon-reload
+}
+
+# ------------------------------------------------------------
+# 9. VALIDATE INSTALLATIONS
 # ------------------------------------------------------------
 
 validate_installations() {
@@ -189,6 +220,8 @@ validate_installations() {
     echo "Checking Jenkins Docker access..."
     runuser -u jenkins -- docker version
     runuser -u jenkins -- docker compose version
+    echo "Checking shared Kubernetes access..."
+    runuser -u jenkins -- env KUBECONFIG=/etc/kubernetes/tastekart-kubeconfig kubectl get nodes
     echo "Bootstrap completed successfully!"
 }
 
@@ -204,5 +237,6 @@ install_aws_cli
 install_terraform
 install_kubectl
 install_helm
+configure_shared_kubeconfig
 configure_jenkins
 validate_installations
