@@ -39,6 +39,10 @@ output "jenkins_admin_secret_arn" {
   value = var.enable_jenkins ? aws_secretsmanager_secret.jenkins_admin[0].arn : null
 }
 
+output "tastekart_application_secret_arn" {
+  value = var.enable_jenkins ? aws_secretsmanager_secret.tastekart_application[0].arn : null
+}
+
 output "mongodb_private_ip" {
   value = var.enable_mongodb ? aws_instance.mongodb[0].private_ip : null
 }

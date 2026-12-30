@@ -19,6 +19,24 @@ resource "random_password" "jenkins_admin" {
   special = false
 }
 
+resource "random_password" "tastekart_jwt" {
+  count   = var.enable_jenkins ? 1 : 0
+  length  = 64
+  special = false
+}
+
+resource "random_password" "tastekart_service_token" {
+  count   = var.enable_jenkins ? 1 : 0
+  length  = 48
+  special = false
+}
+
+resource "random_password" "tastekart_admin" {
+  count   = var.enable_jenkins ? 1 : 0
+  length  = 32
+  special = false
+}
+
 locals {
   name = "${var.project_name}-${var.environment}"
 

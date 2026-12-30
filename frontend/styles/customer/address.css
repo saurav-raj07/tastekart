@@ -113,45 +113,6 @@
     cursor: pointer
 }
 
-.mappls-suggestions {
-    position: absolute;
-    z-index: 5;
-    top: 61px;
-    left: 0;
-    right: 0;
-    background: #fffefa;
-    border: 1px solid #e6ded2;
-    border-radius: 10px;
-    box-shadow: 0 12px 30px #21191620;
-    overflow: hidden
-}
-
-.mappls-suggestion {
-    display: grid;
-    gap: 4px;
-    width: 100%;
-    padding: 12px 14px;
-    text-align: left;
-    border: 0;
-    border-bottom: 1px solid #eee5da;
-    background: #fffefa;
-    cursor: pointer
-}
-
-.mappls-suggestion:hover {
-    background: #fff0e8
-}
-
-.mappls-suggestion strong {
-    font-size: 11px;
-    color: #211916
-}
-
-.mappls-suggestion small {
-    font-size: 9px;
-    color: #a39a90
-}
-
 @media(max-width:600px) {
     .address-grid {
         grid-template-columns: 1fr

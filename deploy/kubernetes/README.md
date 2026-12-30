@@ -2,9 +2,11 @@
 
 These manifests deploy the five TasteKart containers to the `tastekart` namespace. MongoDB remains on the private MongoDB EC2 host created by Terraform; it is not deployed inside EKS.
 
-## Create the application Secret
+## Application Secret
 
-Create the Secret from the Terraform MongoDB output and your application credentials. Do not commit these values:
+The Jenkins deployment stage automatically reads the `tastekart-prod/application` secret from AWS Secrets Manager and creates/updates the Kubernetes Secret named `tastekart-secrets`. It contains `MONGO_URL`, `JWT_SECRET`, `SERVICE_TOKEN`, `TASTEKART_ADMIN_EMAIL`, and `TASTEKART_ADMIN_PASSWORD`. These values are never committed to Git.
+
+For a manual deployment only, create the Secret from the Terraform output and your application credentials:
 
 ```bash
 kubectl create namespace tastekart --dry-run=client -o yaml | kubectl apply -f -
@@ -15,7 +17,6 @@ kubectl -n tastekart create secret generic tastekart-secrets \
   --from-literal=SERVICE_TOKEN='replace-with-a-long-random-service-token' \
   --from-literal=TASTEKART_ADMIN_EMAIL='admin@example.com' \
   --from-literal=TASTEKART_ADMIN_PASSWORD='replace-with-a-strong-password' \
-  --from-literal=MAPPLS_ACCESS_TOKEN='' \
   --dry-run=client -o yaml | kubectl apply -f -
 ```
 

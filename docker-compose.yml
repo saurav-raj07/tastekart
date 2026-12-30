@@ -17,7 +17,6 @@ services:
       MONGO_DB_NAME: tastekart
       JWT_SECRET: change-this-secret-in-production
       SERVICE_TOKEN: tastekart-internal-development-token
-      MAPPLS_ACCESS_TOKEN: ${MAPPLS_ACCESS_TOKEN:-fsdskoezjmibcnwuceyychchwvcarbsryyah}
       TASTEKART_ADMIN_EMAIL: admin@tastekart.com
       TASTEKART_ADMIN_PASSWORD: Admin@123
     depends_on:

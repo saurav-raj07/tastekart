@@ -11,7 +11,7 @@ The frontend is built with vanilla HTML, CSS, and JavaScript. The backend is bui
 - Single-restaurant cart and checkout flow
 - Simulated UPI payment confirmation
 - Customer order history
-- Saved delivery addresses with optional Mappls autocomplete
+- Saved delivery addresses with manual address entry
 - Partner registration and login
 - Restaurant onboarding and open/closed status
 - Partner menu availability management
@@ -40,7 +40,6 @@ All browser API calls use the `/api/...` gateway contract. Internal services req
 
 - Docker Desktop with Docker Compose
 - Git
-- Optional: a Mappls access token for address autocomplete
 - AWS CLI and Terraform for AWS infrastructure deployment
 
 ## Run with Docker
@@ -80,14 +79,11 @@ Do not use `docker compose down -v` unless you intentionally want to delete the 
 Docker Compose supplies development defaults. For local configuration, create an ignored `.env` file in the repository root:
 
 ```dotenv
-MAPPLS_ACCESS_TOKEN=
 JWT_SECRET=replace-with-a-long-random-secret
 SERVICE_TOKEN=replace-with-a-long-random-service-token
 TASTEKART_ADMIN_EMAIL=admin@tastekart.local
 TASTEKART_ADMIN_PASSWORD=change-this-password
 ```
-
-`MAPPLS_ACCESS_TOKEN` is optional. Without it, the profile page still supports manual address entry.
 
 The default credentials and tokens in `docker-compose.yml` are for local development only. Replace them before exposing the application outside a trusted local environment.
 
@@ -107,7 +103,7 @@ For a backup, use `mongodump` against the MongoDB container. The AWS deployment 
 
 I use Terraform in [`deploy/terraform`](deploy/terraform) to provision the AWS infrastructure that runs TasteKart: VPC networking, EKS 1.36, managed nodes, ECR repositories, an encrypted S3 state bucket, an Amazon Linux Jenkins EC2 instance (`m7i-flex.large` by default), and an Amazon Linux private MongoDB EC2 instance (`c7i-flex.large` by default).
 
-Kubernetes manifests for the five TasteKart services are in [`deploy/kubernetes`](deploy/kubernetes). They deploy the application to EKS and expose the API gateway through an AWS LoadBalancer. MongoDB remains on the private EC2 host; create the Kubernetes Secret from the Terraform output before applying the manifests.
+Kubernetes manifests for the five TasteKart services are in [`deploy/kubernetes`](deploy/kubernetes). The Jenkins pipeline deploys them to EKS, creates the Kubernetes Secret from the AWS Secrets Manager application secret, and exposes the API gateway through an AWS LoadBalancer. MongoDB remains on the private EC2 host.
 
 Run the local application with Docker Compose when developing. Use Terraform when preparing the AWS environment. The configured environment is `prod` in `ap-southeast-2`:
 
@@ -143,7 +139,7 @@ terraform output -raw jenkins_admin_password
 terraform output -raw jenkins_url
 ```
 
-The repository includes [`deploy/jenkins/Jenkinsfile`](deploy/jenkins/Jenkinsfile) and a standalone [`tastekart-deployment-end-to-end-pipeline.sh`](deploy/jenkins/tastekart-deployment-end-to-end-pipeline.sh) script. Run the script with Jenkins administrator credentials to create or update one regular Pipeline job through the Jenkins REST API; no Multibranch job, seed job, or Jenkins user-data change is required. The current pipeline checks out the repository, runs application validation, builds the five Docker images, and pushes them to ECR. Kubernetes deployment stages can be added to this same file next.
+The repository includes [`deploy/jenkins/Jenkinsfile`](deploy/jenkins/Jenkinsfile) and a standalone [`tastekart-deployment-end-to-end-pipeline.sh`](deploy/jenkins/tastekart-deployment-end-to-end-pipeline.sh) script. Run the script with Jenkins administrator credentials to create or update one regular Pipeline job through the Jenkins REST API; no Multibranch job, seed job, or Jenkins user-data change is required. The current pipeline checks out the repository, runs application validation, builds the five Docker images, pushes them to ECR, deploys the manifests to EKS, and runs a post-deployment health check.
 
 ### Create the Jenkins Pipeline job
 

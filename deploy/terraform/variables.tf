@@ -121,9 +121,8 @@ variable "mongodb_root_username" {
   default     = "tastekart_admin"
 }
 
-variable "mappls_access_token" {
-  description = "Optional Mappls token passed to the application deployment as a secret value."
+variable "tastekart_admin_email" {
+  description = "TasteKart admin email stored in the application Secret."
   type        = string
-  default     = ""
-  sensitive   = true
+  default     = "admin@tastekart.local"
 }

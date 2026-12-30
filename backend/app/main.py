@@ -21,7 +21,7 @@ app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], all
 
 
 def service_for(path: str, request: Request) -> str:
-    if path.startswith("auth/register") or path.startswith("auth/login") or path.startswith("auth/addresses") or path.startswith("auth/logout") or path in {"auth/me", "config"} or path.startswith("locations/") or path.startswith("admin/auth/"):
+    if path.startswith("auth/register") or path.startswith("auth/login") or path.startswith("auth/addresses") or path.startswith("auth/logout") or path == "auth/me" or path.startswith("admin/auth/"):
         if path == "auth/me":
             token = request.headers.get("authorization", "")
             if "." in token:

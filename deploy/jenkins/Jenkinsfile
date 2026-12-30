@@ -12,6 +12,7 @@ pipeline {
     environment {
         AWS_REGION = 'ap-southeast-2'
         EKS_CLUSTER_NAME = 'tastekart-prod'
+        APP_SECRET_NAME = 'tastekart-prod/application'
         IMAGE_TAG = "build-${BUILD_NUMBER}"
     }
 
@@ -95,14 +96,93 @@ pipeline {
                 '''
             }
         }
+
+        stage('Deploy to Kubernetes') {
+            steps {
+                sh '''#!/usr/bin/env bash
+                    set -euo pipefail
+
+                    AWS_ACCOUNT_ID="$(aws sts get-caller-identity --query Account --output text)"
+                    ECR_REGISTRY="${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com"
+                    KUBECONFIG_FILE="${WORKSPACE}/kubeconfig"
+
+                    aws eks update-kubeconfig \
+                        --region "$AWS_REGION" \
+                        --name "$EKS_CLUSTER_NAME" \
+                        --kubeconfig "$KUBECONFIG_FILE" >/dev/null
+                    export KUBECONFIG="$KUBECONFIG_FILE"
+
+                    echo "Reading application configuration from AWS Secrets Manager"
+                    SECRET_JSON="$(aws secretsmanager get-secret-value \
+                        --secret-id "$APP_SECRET_NAME" \
+                        --query SecretString \
+                        --output text)"
+
+                    secret_value() {
+                        python3 -c 'import json, sys; print(json.load(sys.stdin)[sys.argv[1]])' "$1" <<< "$SECRET_JSON"
+                    }
+
+                    MONGO_URL="$(secret_value MONGO_URL)"
+                    JWT_SECRET="$(secret_value JWT_SECRET)"
+                    SERVICE_TOKEN="$(secret_value SERVICE_TOKEN)"
+                    TASTEKART_ADMIN_EMAIL="$(secret_value TASTEKART_ADMIN_EMAIL)"
+                    TASTEKART_ADMIN_PASSWORD="$(secret_value TASTEKART_ADMIN_PASSWORD)"
+
+                    kubectl create namespace tastekart --dry-run=client -o yaml \
+                        | kubectl apply -f - >/dev/null
+
+                    kubectl -n tastekart create secret generic tastekart-secrets \
+                        --from-literal=MONGO_URL="$MONGO_URL" \
+                        --from-literal=JWT_SECRET="$JWT_SECRET" \
+                        --from-literal=SERVICE_TOKEN="$SERVICE_TOKEN" \
+                        --from-literal=TASTEKART_ADMIN_EMAIL="$TASTEKART_ADMIN_EMAIL" \
+                        --from-literal=TASTEKART_ADMIN_PASSWORD="$TASTEKART_ADMIN_PASSWORD" \
+                        --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+
+                    sed -i \
+                        "s#REPLACE_WITH_ECR_REGISTRY#${ECR_REGISTRY}#g; s#:v1#:${IMAGE_TAG}#g" \
+                        deploy/kubernetes/deployments.yaml
+
+                    kubectl apply -f deploy/kubernetes/namespace.yaml
+                    kubectl apply -f deploy/kubernetes/configmap.yaml
+                    kubectl apply -f deploy/kubernetes/services.yaml
+                    kubectl apply -f deploy/kubernetes/deployments.yaml
+                    kubectl apply -f deploy/kubernetes/hpa.yaml
+                    kubectl apply -f deploy/kubernetes/pdb.yaml
+
+                    for deployment in user-service catalog-service order-service partner-service app; do
+                        kubectl -n tastekart rollout status "deployment/$deployment" --timeout=5m
+                    done
+
+                    LOAD_BALANCER_HOST=""
+                    for attempt in $(seq 1 30); do
+                        LOAD_BALANCER_HOST="$(kubectl -n tastekart get svc tastekart \
+                            -o jsonpath='{.status.loadBalancer.ingress[0].hostname}' 2>/dev/null || true)"
+                        if [[ -n "$LOAD_BALANCER_HOST" ]]; then
+                            break
+                        fi
+                        echo "Waiting for the AWS LoadBalancer address (attempt ${attempt}/30)"
+                        sleep 10
+                    done
+
+                    test -n "$LOAD_BALANCER_HOST"
+                    echo "Testing TasteKart health endpoint at http://${LOAD_BALANCER_HOST}/api/health"
+                    curl --fail --retry 10 --retry-delay 5 \
+                        "http://${LOAD_BALANCER_HOST}/api/health"
+
+                    unset SECRET_JSON MONGO_URL JWT_SECRET SERVICE_TOKEN \
+                        TASTEKART_ADMIN_EMAIL TASTEKART_ADMIN_PASSWORD
+                '''
+            }
+        }
     }
 
     post {
         success {
-            echo "Repository checkout and application checks passed for ${env.GIT_COMMIT ?: 'the configured revision'}."
+            echo "TasteKart validation, ECR publishing, and Kubernetes deployment passed for ${env.GIT_COMMIT ?: 'the configured revision'}."
         }
         failure {
-            echo 'Repository checkout or application checks failed. Review the stage logs.'
+            echo 'TasteKart pipeline failed. Review the stage logs.'
         }
         always {
             deleteDir()

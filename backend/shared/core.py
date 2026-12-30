@@ -17,7 +17,6 @@ from backend.database import admins, database, menu_items, mongo_client, orders,
 JWT_SECRET = os.getenv("JWT_SECRET", "tastekart-development-secret-change-me")
 ADMIN_EMAIL = os.getenv("TASTEKART_ADMIN_EMAIL", "admin@tastekart.local").strip().lower()
 ADMIN_PASSWORD = os.getenv("TASTEKART_ADMIN_PASSWORD", "admin12345")
-MAPPLS_ACCESS_TOKEN = os.getenv("MAPPLS_ACCESS_TOKEN", "")
 SERVICE_TOKEN = os.getenv("SERVICE_TOKEN", "tastekart-internal-development-token")
 
 def http_error(message: str, status_code: int = 400) -> HTTPException:

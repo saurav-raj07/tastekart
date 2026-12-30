@@ -92,9 +92,12 @@ resource "aws_iam_role_policy" "jenkins" {
         Resource = [aws_s3_bucket.terraform_state.arn, "${aws_s3_bucket.terraform_state.arn}/*"]
       },
       {
-        Effect   = "Allow"
-        Action   = ["secretsmanager:GetSecretValue"]
-        Resource = aws_secretsmanager_secret.jenkins_admin[0].arn
+        Effect = "Allow"
+        Action = ["secretsmanager:GetSecretValue"]
+        Resource = [
+          aws_secretsmanager_secret.jenkins_admin[0].arn,
+          aws_secretsmanager_secret.tastekart_application[0].arn
+        ]
       }
     ]
   })

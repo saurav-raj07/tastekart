@@ -1,14 +1,10 @@
-import json
-import urllib.error
-import urllib.parse
-import urllib.request
 import time
 from uuid import uuid4
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
-from backend.shared.core import MAPPLS_ACCESS_TOKEN, admins, clean_document, create_session, decode_token, http_error, initialize_database, install_service_auth, password_digest, password_matches, partners, request_token, require_role, sessions, users
+from backend.shared.core import admins, clean_document, create_session, decode_token, http_error, initialize_database, install_service_auth, password_digest, password_matches, partners, request_token, require_role, sessions, users
 from backend.shared.models import AddressRequest, AuthRequest
 
 app = FastAPI(title="TasteKart User Service")
@@ -86,31 +82,6 @@ def add_address(payload: AddressRequest, request: Request):
 def logout(request: Request):
     sessions.delete_one({"token": request_token(request)})
     return {"ok": True}
-
-
-@app.get("/config")
-def config():
-    return {"mapplsEnabled": "true" if MAPPLS_ACCESS_TOKEN else "false"}
-
-
-@app.get("/locations/autosuggest")
-def autosuggest(q: str):
-    query = q.strip()
-    if len(query) < 2:
-        return {"suggestions": []}
-    if not MAPPLS_ACCESS_TOKEN:
-        raise http_error("Mappls is not configured", 503)
-    params = urllib.parse.urlencode({"query": query, "region": "IND", "access_token": MAPPLS_ACCESS_TOKEN})
-    request = urllib.request.Request(f"https://atlas.mapmyindia.com/api/places/search/json?{params}", headers={"Authorization": f"Bearer {MAPPLS_ACCESS_TOKEN}", "Accept": "application/json"})
-    try:
-        with urllib.request.urlopen(request, timeout=5) as response:
-            result = json.load(response)
-    except urllib.error.HTTPError as error:
-        raise http_error(f"Mappls address search unavailable (HTTP {error.code})", 502)
-    except (urllib.error.URLError, TimeoutError) as error:
-        raise http_error(f"Mappls address search unavailable: {error}", 502)
-    rows = result.get("suggestedLocations", result.get("suggestions", [])) if isinstance(result, dict) else []
-    return {"suggestions": [{"label": row.get("placeAddress") or row.get("placeName") or row.get("address", ""), "placeId": row.get("eLoc") or row.get("placeId", ""), "latitude": row.get("latitude"), "longitude": row.get("longitude"), "city": row.get("city", ""), "pincode": row.get("pincode") or row.get("postalCode", "")} for row in rows if isinstance(row, dict)][:8]}
 
 
 @app.get("/health")
