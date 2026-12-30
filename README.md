@@ -124,13 +124,14 @@ Jenkins is provisioned automatically by Terraform and EC2 user-data. No package 
 
 Terraform creates the Jenkins EC2 instance, IAM instance profile, and an AWS Secrets Manager secret for the generated administrator password. The user-data template at [`deploy/terraform/user_data/jenkins.sh.tftpl`](deploy/terraform/user_data/jenkins.sh.tftpl) then:
 
-- Installs Java 21, Docker, Git, AWS CLI, kubectl, and Helm on Amazon Linux 2023.
+- Installs Java 21, Terraform, Docker, Git, AWS CLI, kubectl, and Helm on Amazon Linux 2023.
 - Installs Jenkins using the RPM repository and current Jenkins signing key.
 - Adds both `ec2-user` and `jenkins` to the Docker group.
 - Reads the generated Jenkins administrator password from Secrets Manager.
 - Installs the plugin list from [`deploy/terraform/jenkins/plugins.txt`](deploy/terraform/jenkins/plugins.txt), including Pipeline, Git/GitHub, AWS credentials, ECR, Docker, Kubernetes, credentials, testing, and workspace plugins.
 - Creates the Jenkins administrator and security configuration with Jenkins Configuration as Code (JCasC).
 - Disables the initial Jenkins setup wizard and starts Jenkins automatically.
+- Grants the Jenkins IAM role access to the EKS cluster through an EKS access entry and `AmazonEKSClusterAdminPolicy`.
 
 Retrieve the generated login details from Terraform:
 

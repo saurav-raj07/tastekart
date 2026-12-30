@@ -57,7 +57,27 @@ install_aws_cli() {
 }
 
 # ------------------------------------------------------------
-# 5. JENKINS CONFIGURATION AS CODE
+# 5. TERRAFORM INSTALLATION
+# ------------------------------------------------------------
+
+install_terraform() {
+    TERRAFORM_VERSION="1.15.8"
+    TERRAFORM_ZIP="/tmp/terraform.zip"
+    TERRAFORM_DIR="/tmp/terraform-bin"
+    rm -rf "$TERRAFORM_DIR" "$TERRAFORM_ZIP"
+    mkdir -p "$TERRAFORM_DIR"
+    echo "https://releases.hashicorp.com/terraform/$${TERRAFORM_VERSION}/terraform_$${TERRAFORM_VERSION}_linux_amd64.zip"
+
+    curl -fsSL -o "$TERRAFORM_ZIP" \
+        "https://releases.hashicorp.com/terraform/$${TERRAFORM_VERSION}/terraform_$${TERRAFORM_VERSION}_linux_amd64.zip"
+
+    unzip -o "$TERRAFORM_ZIP" -d "$TERRAFORM_DIR"
+    sudo install -o root -g root -m 0755 "$TERRAFORM_DIR/terraform" /usr/local/bin/terraform
+    terraform version
+}
+
+# ------------------------------------------------------------
+# 6. JENKINS CONFIGURATION AS CODE
 # ------------------------------------------------------------
 
 configure_jenkins() {
@@ -165,6 +185,7 @@ update_system
 configure_docker
 install_jenkins
 install_aws_cli
+install_terraform
 install_kubectl
 install_helm
 configure_jenkins

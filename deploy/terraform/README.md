@@ -11,6 +11,8 @@ I use Terraform to provision the AWS infrastructure required to run TasteKart:
 - Optional Amazon Linux 2023 private MongoDB EC2 instance (`c7i-flex.large` by default) reachable from EKS nodes
 - Jenkins Configuration as Code with an automatically generated administrator
 - Automated Jenkins plugin installation from `jenkins/plugins.txt`
+- Terraform installed on the Jenkins VM for pipeline-driven infrastructure changes
+- EKS access entry and cluster-admin access for the Jenkins IAM role
 
 The stack does not deploy TasteKart to Kubernetes yet. The Jenkins pipeline, Kubernetes manifests, Prometheus, and Grafana should consume these outputs in the next delivery stage.
 
