@@ -107,6 +107,8 @@ For a backup, use `mongodump` against the MongoDB container. The AWS deployment 
 
 I use Terraform in [`deploy/terraform`](deploy/terraform) to provision the AWS infrastructure that runs TasteKart: VPC networking, EKS 1.36, managed nodes, ECR repositories, an encrypted S3 state bucket, an Amazon Linux Jenkins EC2 instance (`m7i-flex.large` by default), and an Amazon Linux private MongoDB EC2 instance (`c7i-flex.large` by default).
 
+Kubernetes manifests for the five TasteKart services are in [`deploy/kubernetes`](deploy/kubernetes). They deploy the application to EKS and expose the API gateway through an AWS LoadBalancer. MongoDB remains on the private EC2 host; create the Kubernetes Secret from the Terraform output before applying the manifests.
+
 Run the local application with Docker Compose when developing. Use Terraform when preparing the AWS environment. The configured environment is `prod` in `ap-southeast-2`:
 
 ```bash
@@ -141,7 +143,7 @@ terraform output -raw jenkins_admin_password
 terraform output -raw jenkins_url
 ```
 
-The Jenkins application pipeline and Kubernetes deployment manifests are still separate implementation deliverables. The Jenkins host and its tools/plugins are fully provisioned by Terraform and user-data.
+The repository now includes a root [`Jenkinsfile`](Jenkinsfile). Configure Jenkins as a Multibranch Pipeline or Pipeline from SCM pointing to this repository; Jenkins will automatically clone the configured branch into its workspace and run the versioned pipeline. The current pipeline checks out the repository and runs application validation. Docker/ECR and Kubernetes deployment stages can be added to this same file next.
 
 ## API overview
 

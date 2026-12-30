@@ -58,6 +58,18 @@ resource "aws_security_group_rule" "cluster_to_nodes" {
   description              = "Worker nodes to EKS API"
 }
 
+resource "aws_security_group_rule" "jenkins_to_cluster" {
+  count = var.enable_jenkins ? 1 : 0
+
+  type                     = "ingress"
+  security_group_id        = aws_security_group.eks_cluster.id
+  source_security_group_id = aws_security_group.jenkins[0].id
+  protocol                 = "tcp"
+  from_port                = 443
+  to_port                  = 443
+  description              = "Jenkins to private EKS API endpoint"
+}
+
 resource "aws_security_group" "jenkins" {
   count       = var.enable_jenkins ? 1 : 0
   name        = "${local.name}-jenkins"
