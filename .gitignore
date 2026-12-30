@@ -13,4 +13,7 @@ __pycache__/
 crash.log
 crash.*.log
 terraform.tfvars
+*.tfplan
+*.log
 *.pem
+backend.hcl
