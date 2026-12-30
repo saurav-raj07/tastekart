@@ -42,7 +42,8 @@ AWS_REGION=ap-southeast-2 IMAGE_TAG="$IMAGE_TAG" ./scripts/aws-ecr-scripts.sh
 ## Deploy and verify
 
 ```bash
-kubectl apply -f namespace.yaml -f configmap.yaml -f services.yaml -f deployments.yaml -f hpa.yaml -f pdb.yaml
+kubectl apply -f namespace.yaml
+kubectl apply -n tastekart -f configmap.yaml -f services.yaml -f deployments.yaml -f hpa.yaml -f pdb.yaml
 kubectl -n tastekart rollout status deployment/user-service
 kubectl -n tastekart rollout status deployment/catalog-service
 kubectl -n tastekart rollout status deployment/order-service
