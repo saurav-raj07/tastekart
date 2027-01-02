@@ -138,8 +138,15 @@ done
 
 test "$GRAFANA_APPLICATION_DASHBOARD_OK" = true
 
-PROMETHEUS_SERVICE="${RELEASE}-kube-prom-prometheus"
+PROMETHEUS_SERVICE="${RELEASE}-kube-prometheus-prometheus"
 PROMETHEUS_HOST=""
+if ! kubectl -n "$NAMESPACE" get svc "$PROMETHEUS_SERVICE" >/dev/null 2>&1; then
+    log_info "Prometheus Service ${PROMETHEUS_SERVICE} was not found"
+    log_info "Services currently present in ${NAMESPACE}:"
+    kubectl -n "$NAMESPACE" get svc -o wide | sed 's/^/  /'
+    exit 1
+fi
+
 for attempt in $(seq 1 60); do
     PROMETHEUS_HOST="$(kubectl -n "$NAMESPACE" get svc "$PROMETHEUS_SERVICE" \
         -o jsonpath='{.status.loadBalancer.ingress[0].hostname}' 2>/dev/null || true)"
