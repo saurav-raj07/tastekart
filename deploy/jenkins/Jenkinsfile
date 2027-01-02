@@ -301,7 +301,7 @@ pipeline {
             steps {
                 sh '''#!/usr/bin/env bash
                     set -euo pipefail
-                    ./deploy/monitoring/install-monitoring.sh
+                    ./deploy/helm/monitoring/install.sh
                 '''
             }
         }

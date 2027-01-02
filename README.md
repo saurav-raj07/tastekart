@@ -45,8 +45,9 @@ frontend/                   Customer, partner, and admin pages
 deploy/docker/              Service-specific Dockerfiles
 deploy/jenkins/             Jenkinsfile and Pipeline creation script
 deploy/helm/tastekart/      TasteKart application Helm chart
-deploy/kubernetes/           Legacy raw Kubernetes manifests and reference documentation
-deploy/monitoring/          Prometheus, Grafana, alerts, ServiceMonitor, and dashboards
+deploy/helm/                 TasteKart application and monitoring deployment configuration
+  tastekart/                 TasteKart application Helm chart
+  monitoring/                Prometheus/Grafana values, installer, and manifests
 deploy/terraform/           AWS infrastructure and EC2 user-data
 backups/                    MongoDB archive backups, when present
 evidence/                   Deployment evidence and screenshots
@@ -249,7 +250,7 @@ Monitoring is installed automatically by the Jenkins Pipeline after the Kubernet
 
 The monitoring stack includes Prometheus, Grafana, Alertmanager, kube-state-metrics, node-exporter, Kubernetes dashboards, application metrics, and alerts for unavailable deployments, pod restarts, no ready TasteKart pods, and high CPU usage. All five FastAPI applications expose Prometheus metrics at `/metrics`; the pipeline creates a `ServiceMonitor` that scrapes those endpoints automatically.
 
-The monitoring stage uses the AWS Load Balancer Controller and shares one internet-facing ALB with the application. It serves Grafana under the `/monitoring/` path, waits for the endpoint to become reachable, verifies that both dashboards are provisioned, and prints the dashboard URL and generated credentials in the successful Jenkins console output. Grafana opens the detailed `TasteKart Application Monitoring` dashboard automatically after login. No manual Helm installation, `kubectl` verification, dashboard import, or port-forward is required.
+The monitoring stage uses the AWS Load Balancer Controller and shares one internet-facing ALB with the application. It uses the configuration under `deploy/helm/monitoring`, serves Grafana under the `/monitoring/` path, waits for the endpoint to become reachable, verifies that both dashboards are provisioned, and prints the dashboard URL and generated credentials in the successful Jenkins console output. Grafana opens the detailed `TasteKart Application Monitoring` dashboard automatically after login. No manual Helm installation, `kubectl` verification, dashboard import, or port-forward is required.
 
 Open the `TasteKart Application Monitoring` dashboard from the `GRAFANA_DASHBOARD_URL` printed by Jenkins. Its top filters select cluster, namespace, deployment, service, and pod. It shows request rate, successful and failed response percentages, p95 latency, request rate by service, HTTP status distribution, latency by service, CPU, memory, and container restarts.
 
