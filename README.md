@@ -244,7 +244,7 @@ Monitoring is installed automatically by the Jenkins Pipeline after the Kubernet
 
 The monitoring stack includes Prometheus, Grafana, Alertmanager, kube-state-metrics, node-exporter, Kubernetes dashboards, and alerts for unavailable deployments, pod restarts, no ready TasteKart pods, and high CPU usage.
 
-The monitoring stage also creates an internet-facing Grafana NLB, waits for the endpoint to become reachable, validates `/api/health`, and prints the Grafana URL and generated credentials in the successful Jenkins console output. No manual Helm installation, `kubectl` verification, or port-forward is required.
+The monitoring stage also creates an internet-facing Grafana NLB, waits for the endpoint to become reachable, verifies that the `TasteKart Overview` dashboard is provisioned, and prints the dashboard URL and generated credentials in the successful Jenkins console output. Grafana opens this dashboard automatically after login. No manual Helm installation, `kubectl` verification, dashboard import, or port-forward is required.
 
 Open the `TasteKart Overview` dashboard from the `GRAFANA_URL` printed by Jenkins. It shows ready pods, available replicas, CPU, memory, and restart activity.
 

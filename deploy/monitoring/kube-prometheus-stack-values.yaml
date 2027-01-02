@@ -1,6 +1,9 @@
 grafana:
   enabled: true
   adminUser: admin
+  grafana.ini:
+    dashboards:
+      default_home_dashboard_path: /tmp/dashboards/tastekart-overview.json
   service:
     type: LoadBalancer
     annotations:
@@ -13,6 +16,7 @@ grafana:
       enabled: true
       label: grafana_dashboard
       labelValue: "1"
+      folder: /tmp/dashboards
 
 prometheus:
   enabled: true

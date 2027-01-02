@@ -45,6 +45,9 @@ done
 
 test -n "$GRAFANA_HOST"
 GRAFANA_URL="http://${GRAFANA_HOST}"
+GRAFANA_PASSWORD="$(kubectl -n "$NAMESPACE" get secret "${GRAFANA_SERVICE}" \
+    -o jsonpath='{.data.admin-password}' | base64 --decode)"
+test -n "$GRAFANA_PASSWORD"
 
 GRAFANA_HEALTH_OK=false
 for attempt in $(seq 1 60); do
@@ -60,11 +63,24 @@ done
 
 test "$GRAFANA_HEALTH_OK" = true
 
-GRAFANA_PASSWORD="$(kubectl -n "$NAMESPACE" get secret "${GRAFANA_SERVICE}" \
-    -o jsonpath='{.data.admin-password}' | base64 --decode)"
-test -n "$GRAFANA_PASSWORD"
+GRAFANA_DASHBOARD_OK=false
+for attempt in $(seq 1 60); do
+    if curl --fail --silent --show-error \
+        --connect-timeout 5 --max-time 15 \
+        --user "admin:${GRAFANA_PASSWORD}" \
+        "${GRAFANA_URL}/api/dashboards/uid/tastekart-overview" \
+        | grep -q 'TasteKart Overview'; then
+        GRAFANA_DASHBOARD_OK=true
+        break
+    fi
+    echo "Waiting for the TasteKart Overview dashboard (attempt ${attempt}/60)"
+    sleep 5
+done
+
+test "$GRAFANA_DASHBOARD_OK" = true
 
 echo "Prometheus and Grafana are ready in namespace ${NAMESPACE}."
 echo "GRAFANA_URL=${GRAFANA_URL}"
+echo "GRAFANA_DASHBOARD_URL=${GRAFANA_URL}/d/tastekart-overview/tastekart-overview"
 echo "GRAFANA_USERNAME=admin"
 echo "GRAFANA_PASSWORD=${GRAFANA_PASSWORD}"
