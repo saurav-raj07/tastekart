@@ -154,6 +154,7 @@ PROMETHEUS_URL="http://${PUBLIC_HOST}/prometheus/"
 # verifies the actual Prometheus Service and pod without making the pipeline
 # depend on external load-balancer routing.
 PROMETHEUS_LOCAL_PORT=19090
+PROMETHEUS_READINESS_PATH="/prometheus/-/ready"
 PROMETHEUS_PORT_FORWARD_LOG="$(mktemp)"
 PROMETHEUS_PORT_FORWARD_PID=""
 cleanup_prometheus_port_forward() {
@@ -173,7 +174,7 @@ PROMETHEUS_READY=false
 for attempt in $(seq 1 60); do
     if curl --fail --silent --show-error \
         --connect-timeout 5 --max-time 15 \
-        "http://127.0.0.1:${PROMETHEUS_LOCAL_PORT}/-/ready" >/dev/null; then
+        "http://127.0.0.1:${PROMETHEUS_LOCAL_PORT}${PROMETHEUS_READINESS_PATH}" >/dev/null; then
         PROMETHEUS_READY=true
         break
     fi
