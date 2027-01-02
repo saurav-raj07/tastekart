@@ -165,9 +165,9 @@ pipeline {
                     done
 
                     if [[ "$IMAGES_BUILT" == 0 && "$IMAGES_RETAGGED" == 0 ]]; then
-                        echo "No Docker images were built, pushed, or retagged; application images are unchanged"
+                        echo "✅ No Docker images were built, pushed, or retagged; application images are unchanged"
                     else
-                        echo "Built ${IMAGES_BUILT} and promoted ${IMAGES_RETAGGED} TasteKart image(s) with tag ${IMAGE_TAG}"
+                        echo "✅ Built ${IMAGES_BUILT} and promoted ${IMAGES_RETAGGED} TasteKart image(s) with tag ${IMAGE_TAG}"
                     fi
 
                     # Keep a stable content alias so the next build can detect that
@@ -268,6 +268,8 @@ pipeline {
                         kubectl -n tastekart rollout status "deployment/$deployment" --timeout=5m
                     done
 
+                    echo "✅ Kubernetes deployments are healthy and available"
+
                     unset SECRET_JSON MONGO_URL JWT_SECRET SERVICE_TOKEN \
                         TASTEKART_ADMIN_EMAIL TASTEKART_ADMIN_PASSWORD
                 '''
@@ -309,7 +311,8 @@ pipeline {
                     done
 
                     test -n "$LOAD_BALANCER_HOST"
-                    HEALTH_URL="http://${LOAD_BALANCER_HOST}/api/health"
+                    APP_URL="http://${LOAD_BALANCER_HOST}"
+                    HEALTH_URL="${APP_URL}/api/health"
                     echo "Testing TasteKart health endpoint: ${HEALTH_URL}"
 
                     curl --fail --silent --show-error \
@@ -317,15 +320,16 @@ pipeline {
                         --output "$HEALTH_RESPONSE_FILE" \
                         "$HEALTH_URL"
 
-                    echo 'Health response:'
-                    cat "$HEALTH_RESPONSE_FILE"
+                    echo '✅ Health response:'
 
-                    python3 - "$HEALTH_RESPONSE_FILE" <<'PY'
+                    python3 - "$HEALTH_RESPONSE_FILE" "$APP_URL" <<'PY'
 import json
 import sys
 
 with open(sys.argv[1], encoding="utf-8") as response_file:
     response = json.load(response_file)
+
+print(json.dumps(response, indent=2))
 
 expected_services = {"user-service", "catalog-service", "order-service", "partner-service"}
 services = response.get("services", {})
@@ -335,7 +339,11 @@ if response.get("ok") is not True or response.get("database") != "mongodb" or fa
     print(f"Health check failed: {response}", file=sys.stderr)
     raise SystemExit(1)
 
-print("Post-deploy health check passed: all services and MongoDB are healthy.")
+print("✅ Post-deploy health check passed: all services and MongoDB are healthy.")
+print(f"✅ Application URL: {sys.argv[2]}")
+print(f"✅ Admin login: {sys.argv[2]}/admin")
+print(f"✅ User login: {sys.argv[2]}/login")
+print(f"✅ Partner login: {sys.argv[2]}/partner")
 PY
                 '''
             }
@@ -344,7 +352,7 @@ PY
 
     post {
         success {
-            echo "TasteKart validation, ECR publishing, and Kubernetes deployment passed for ${env.GIT_COMMIT ?: 'the configured revision'}."
+            echo "✅ TasteKart validation, ECR publishing, Kubernetes deployment, monitoring, and health checks passed for ${env.GIT_COMMIT ?: 'the configured revision'}."
         }
         failure {
             echo 'TasteKart pipeline failed. Review the stage logs.'

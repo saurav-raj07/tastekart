@@ -115,7 +115,7 @@ done
 
 test "$GRAFANA_APPLICATION_DASHBOARD_OK" = true
 
-echo "Prometheus and Grafana are ready in namespace ${NAMESPACE}."
+echo "✅ Release ${RELEASE} has been upgraded. Prometheus and Grafana are ready in namespace ${NAMESPACE}."
 echo "GRAFANA_URL=${GRAFANA_URL}"
 echo "GRAFANA_DASHBOARD_URL=${GRAFANA_URL}/d/tastekart-application/tastekart-application"
 echo "GRAFANA_PLATFORM_HEALTH_URL=${GRAFANA_URL}/d/tastekart-platform-health/tastekart-platform-health"
