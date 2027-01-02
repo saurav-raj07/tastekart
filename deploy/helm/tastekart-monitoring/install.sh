@@ -18,12 +18,12 @@ log_success() {
     printf '✅ %s\n' "$1"
 }
 
-test -f deploy/helm/monitoring/values.yaml
-test -f deploy/helm/monitoring/manifests/prometheus-rules.yaml
-test -f deploy/helm/monitoring/manifests/platform-dashboard.yaml
-test -f deploy/helm/monitoring/manifests/application-dashboard.yaml
-test -f deploy/helm/monitoring/manifests/service-monitor.yaml
-test -f deploy/helm/monitoring/manifests/ingress.yaml
+test -f deploy/helm/tastekart-monitoring/values.yaml
+test -f deploy/helm/tastekart-monitoring/manifests/prometheus-rules.yaml
+test -f deploy/helm/tastekart-monitoring/manifests/platform-dashboard.yaml
+test -f deploy/helm/tastekart-monitoring/manifests/application-dashboard.yaml
+test -f deploy/helm/tastekart-monitoring/manifests/service-monitor.yaml
+test -f deploy/helm/tastekart-monitoring/manifests/ingress.yaml
 
 log_section "Monitoring deployment"
 log_info "Preparing the Prometheus community Helm repository"
@@ -34,7 +34,7 @@ log_success "Helm repository is ready"
 helm upgrade --install "$RELEASE" "$CHART" \
     --namespace "$NAMESPACE" \
     --create-namespace \
-    --values deploy/helm/monitoring/values.yaml \
+    --values deploy/helm/tastekart-monitoring/values.yaml \
     --wait \
     --timeout 10m >/dev/null
 log_success "Release ${RELEASE} has been upgraded"
@@ -44,11 +44,11 @@ kubectl wait --for=condition=Established \
     --timeout=180s >/dev/null
 log_success "PrometheusRule CRD is ready"
 
-kubectl apply -f deploy/helm/monitoring/manifests/prometheus-rules.yaml >/dev/null
-kubectl apply -f deploy/helm/monitoring/manifests/platform-dashboard.yaml >/dev/null
-kubectl apply -f deploy/helm/monitoring/manifests/application-dashboard.yaml >/dev/null
-kubectl apply -f deploy/helm/monitoring/manifests/service-monitor.yaml >/dev/null
-kubectl apply -f deploy/helm/monitoring/manifests/ingress.yaml >/dev/null
+kubectl apply -f deploy/helm/tastekart-monitoring/manifests/prometheus-rules.yaml >/dev/null
+kubectl apply -f deploy/helm/tastekart-monitoring/manifests/platform-dashboard.yaml >/dev/null
+kubectl apply -f deploy/helm/tastekart-monitoring/manifests/application-dashboard.yaml >/dev/null
+kubectl apply -f deploy/helm/tastekart-monitoring/manifests/service-monitor.yaml >/dev/null
+kubectl apply -f deploy/helm/tastekart-monitoring/manifests/ingress.yaml >/dev/null
 log_success "Alert rules, Grafana dashboards, and ServiceMonitor are configured"
 
 kubectl -n "$NAMESPACE" rollout status deployment/"$RELEASE"-grafana --timeout=5m >/dev/null

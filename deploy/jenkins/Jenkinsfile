@@ -33,7 +33,7 @@ pipeline {
                     test -d frontend
                     test -d deploy
                     test -f docker-compose.yml
-                    test -f deploy/helm/tastekart/Chart.yaml
+                    test -f deploy/helm/tastekart-application/Chart.yaml
                     git status --short
                     git rev-parse --short HEAD
                 '''
@@ -281,7 +281,7 @@ pipeline {
                     done
 
                     echo "Deploying TasteKart with Helm"
-                    helm upgrade --install tastekart deploy/helm/tastekart \
+                    helm upgrade --install tastekart deploy/helm/tastekart-application \
                         --namespace tastekart \
                         --create-namespace \
                         --set-string image.registry="$ECR_REGISTRY" \
@@ -301,7 +301,7 @@ pipeline {
             steps {
                 sh '''#!/usr/bin/env bash
                     set -euo pipefail
-                    ./deploy/helm/monitoring/install.sh
+                    ./deploy/helm/tastekart-monitoring/install.sh
                 '''
             }
         }
