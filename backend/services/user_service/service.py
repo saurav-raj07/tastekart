@@ -3,12 +3,14 @@ from uuid import uuid4
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from prometheus_fastapi_instrumentator import Instrumentator
 
 from backend.shared.core import admins, clean_document, create_session, decode_token, http_error, initialize_database, install_service_auth, password_digest, password_matches, partners, request_token, require_role, sessions, users
 from backend.shared.models import AddressRequest, AuthRequest
 
 app = FastAPI(title="TasteKart User Service")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+Instrumentator().instrument(app).expose(app, endpoint="/metrics", include_in_schema=False)
 install_service_auth(app)
 
 

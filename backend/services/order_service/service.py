@@ -1,6 +1,7 @@
 import time
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from prometheus_fastapi_instrumentator import Instrumentator
 
 from backend.shared.core import clean_document, generate_order_id, http_error, initialize_database, install_service_auth, menu_items, orders, restaurants_collection, require_role, users
 from backend.shared.models import OrderRequest, OrderStatusRequest, PaymentRequest
@@ -8,6 +9,7 @@ from backend.shared.models import OrderRequest, OrderStatusRequest, PaymentReque
 app = FastAPI(title="TasteKart Order Service")
 app.add_middleware(CORSMiddleware, allow_origins=[
                    "*"], allow_methods=["*"], allow_headers=["*"])
+Instrumentator().instrument(app).expose(app, endpoint="/metrics", include_in_schema=False)
 install_service_auth(app)
 
 

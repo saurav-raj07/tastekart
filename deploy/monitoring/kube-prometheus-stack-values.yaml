@@ -3,7 +3,7 @@ grafana:
   adminUser: admin
   grafana.ini:
     dashboards:
-      default_home_dashboard_path: /tmp/dashboards/tastekart-overview.json
+      default_home_dashboard_path: /tmp/dashboards/tastekart-application.json
   service:
     type: LoadBalancer
     annotations:
@@ -25,6 +25,7 @@ prometheus:
   prometheusSpec:
     retention: 7d
     serviceMonitorSelectorNilUsesHelmValues: false
+    serviceMonitorNamespaceSelector: {}
     ruleSelectorNilUsesHelmValues: false
     resources:
       requests:

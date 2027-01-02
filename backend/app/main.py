@@ -7,6 +7,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
+from prometheus_fastapi_instrumentator import Instrumentator
 
 ROOT = Path(__file__).resolve().parents[2]
 FRONTEND_PATH = ROOT / "frontend"
@@ -18,6 +19,7 @@ SERVICE_TOKEN = os.getenv("SERVICE_TOKEN", "tastekart-internal-development-token
 
 app = FastAPI(title="TasteKart API Gateway", version="2.0.0")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+Instrumentator().instrument(app).expose(app, endpoint="/metrics", include_in_schema=False)
 
 
 def service_for(path: str, request: Request) -> str:

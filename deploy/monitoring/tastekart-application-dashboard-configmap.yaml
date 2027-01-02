@@ -1,0 +1,122 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: tastekart-application-dashboard
+  namespace: monitoring
+  labels:
+    grafana_dashboard: "1"
+    app.kubernetes.io/part-of: tastekart
+data:
+  tastekart-application.json: |
+    {
+      "annotations": {"list": []},
+      "editable": true,
+      "graphTooltip": 1,
+      "panels": [
+        {
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "fieldConfig": {"defaults": {"unit": "reqps"}, "overrides": []},
+          "gridPos": {"h": 7, "w": 6, "x": 0, "y": 0},
+          "id": 1,
+          "title": "Requests per second",
+          "type": "stat",
+          "targets": [{"expr": "sum(rate(http_requests_total{cluster=~\"$cluster\",namespace=~\"$namespace\",deployment=~\"$deployment\",service=~\"$service\"}[5m]))", "refId": "A"}]
+        },
+        {
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "fieldConfig": {"defaults": {"unit": "percent", "min": 0, "max": 100}, "overrides": []},
+          "gridPos": {"h": 7, "w": 6, "x": 6, "y": 0},
+          "id": 2,
+          "title": "Successful responses",
+          "type": "stat",
+          "targets": [{"expr": "100 * sum(rate(http_requests_total{cluster=~\"$cluster\",namespace=~\"$namespace\",deployment=~\"$deployment\",service=~\"$service\",status=~\"2..\"}[5m])) / clamp_min(sum(rate(http_requests_total{cluster=~\"$cluster\",namespace=~\"$namespace\",deployment=~\"$deployment\",service=~\"$service\"}[5m])), 0.001)", "refId": "A"}]
+        },
+        {
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "fieldConfig": {"defaults": {"unit": "percent", "min": 0, "max": 100}, "overrides": []},
+          "gridPos": {"h": 7, "w": 6, "x": 12, "y": 0},
+          "id": 3,
+          "title": "Failed responses",
+          "type": "stat",
+          "targets": [{"expr": "100 * sum(rate(http_requests_total{cluster=~\"$cluster\",namespace=~\"$namespace\",deployment=~\"$deployment\",service=~\"$service\",status=~\"4..|5..\"}[5m])) / clamp_min(sum(rate(http_requests_total{cluster=~\"$cluster\",namespace=~\"$namespace\",deployment=~\"$deployment\",service=~\"$service\"}[5m])), 0.001)", "refId": "A"}]
+        },
+        {
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "fieldConfig": {"defaults": {"unit": "s"}, "overrides": []},
+          "gridPos": {"h": 7, "w": 6, "x": 18, "y": 0},
+          "id": 4,
+          "title": "p95 response latency",
+          "type": "stat",
+          "targets": [{"expr": "histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{cluster=~\"$cluster\",namespace=~\"$namespace\",deployment=~\"$deployment\",service=~\"$service\"}[5m])))", "refId": "A"}]
+        },
+        {
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "fieldConfig": {"defaults": {"unit": "reqps"}, "overrides": []},
+          "gridPos": {"h": 9, "w": 12, "x": 0, "y": 7},
+          "id": 5,
+          "title": "Request rate by service",
+          "type": "timeseries",
+          "targets": [{"expr": "sum by (service) (rate(http_requests_total{cluster=~\"$cluster\",namespace=~\"$namespace\",deployment=~\"$deployment\",service=~\"$service\"}[5m]))", "legendFormat": "{{service}}", "refId": "A"}]
+        },
+        {
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "fieldConfig": {"defaults": {"unit": "reqps"}, "overrides": []},
+          "gridPos": {"h": 9, "w": 12, "x": 12, "y": 7},
+          "id": 6,
+          "title": "Requests by HTTP status",
+          "type": "timeseries",
+          "targets": [{"expr": "sum by (status) (rate(http_requests_total{cluster=~\"$cluster\",namespace=~\"$namespace\",deployment=~\"$deployment\",service=~\"$service\"}[5m]))", "legendFormat": "HTTP {{status}}", "refId": "A"}]
+        },
+        {
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "fieldConfig": {"defaults": {"unit": "s"}, "overrides": []},
+          "gridPos": {"h": 9, "w": 12, "x": 0, "y": 16},
+          "id": 7,
+          "title": "Response latency by service",
+          "type": "timeseries",
+          "targets": [{"expr": "histogram_quantile(0.95, sum by (le, service) (rate(http_request_duration_seconds_bucket{cluster=~\"$cluster\",namespace=~\"$namespace\",deployment=~\"$deployment\",service=~\"$service\"}[5m])))", "legendFormat": "p95 {{service}}", "refId": "A"}]
+        },
+        {
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "fieldConfig": {"defaults": {"unit": "percentunit"}, "overrides": []},
+          "gridPos": {"h": 9, "w": 12, "x": 12, "y": 16},
+          "id": 8,
+          "title": "Application CPU by pod",
+          "type": "timeseries",
+          "targets": [{"expr": "sum by (pod) (rate(container_cpu_usage_seconds_total{namespace=~\"$namespace\",pod=~\"$pod\",container!=\"\",container!=\"POD\"}[5m]))", "legendFormat": "{{pod}}", "refId": "A"}]
+        },
+        {
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "fieldConfig": {"defaults": {"unit": "bytes"}, "overrides": []},
+          "gridPos": {"h": 9, "w": 12, "x": 0, "y": 25},
+          "id": 9,
+          "title": "Application memory by pod",
+          "type": "timeseries",
+          "targets": [{"expr": "sum by (pod) (container_memory_working_set_bytes{namespace=~\"$namespace\",pod=~\"$pod\",container!=\"\",container!=\"POD\"})", "legendFormat": "{{pod}}", "refId": "A"}]
+        },
+        {
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "fieldConfig": {"defaults": {"unit": "short"}, "overrides": []},
+          "gridPos": {"h": 9, "w": 12, "x": 12, "y": 25},
+          "id": 10,
+          "title": "Container restarts",
+          "type": "timeseries",
+          "targets": [{"expr": "sum by (pod) (increase(kube_pod_container_status_restarts_total{namespace=~\"$namespace\",pod=~\"$pod\"}[1h]))", "legendFormat": "{{pod}}", "refId": "A"}]
+        }
+      ],
+      "refresh": "30s",
+      "schemaVersion": 39,
+      "templating": {
+        "list": [
+          {"name": "cluster", "label": "Cluster", "type": "custom", "query": "tastekart-prod", "current": {"text": "tastekart-prod", "value": "tastekart-prod"}, "options": [{"selected": true, "text": "tastekart-prod", "value": "tastekart-prod"}], "hide": 0},
+          {"name": "namespace", "label": "Namespace", "type": "query", "datasource": {"type": "prometheus", "uid": "prometheus"}, "query": "label_values(kube_namespace_labels, namespace)", "definition": "label_values(kube_namespace_labels, namespace)", "includeAll": true, "multi": true, "current": {"text": "tastekart", "value": ["tastekart"]}, "refresh": 1, "sort": 1},
+          {"name": "deployment", "label": "Deployment", "type": "query", "datasource": {"type": "prometheus", "uid": "prometheus"}, "query": "label_values(http_requests_total{cluster=~\"$cluster\",namespace=~\"$namespace\"}, deployment)", "definition": "label_values(http_requests_total{cluster=~\"$cluster\",namespace=~\"$namespace\"}, deployment)", "includeAll": true, "multi": true, "current": {"text": "All", "value": ["$__all"]}, "refresh": 1, "sort": 1},
+          {"name": "service", "label": "Service", "type": "query", "datasource": {"type": "prometheus", "uid": "prometheus"}, "query": "label_values(http_requests_total{cluster=~\"$cluster\",namespace=~\"$namespace\",deployment=~\"$deployment\"}, service)", "definition": "label_values(http_requests_total{cluster=~\"$cluster\",namespace=~\"$namespace\",deployment=~\"$deployment\"}, service)", "includeAll": true, "multi": true, "current": {"text": "All", "value": ["$__all"]}, "refresh": 1, "sort": 1},
+          {"name": "pod", "label": "Pod", "type": "query", "datasource": {"type": "prometheus", "uid": "prometheus"}, "query": "label_values(kube_pod_info{namespace=~\"$namespace\",pod=~\".*\"}, pod)", "definition": "label_values(kube_pod_info{namespace=~\"$namespace\",pod=~\".*\"}, pod)", "includeAll": true, "multi": true, "current": {"text": "All", "value": ["$__all"]}, "refresh": 1, "sort": 1}
+        ]
+      },
+      "time": {"from": "now-1h", "to": "now"},
+      "title": "TasteKart Application Monitoring",
+      "uid": "tastekart-application",
+      "version": 1
+    }
