@@ -138,6 +138,35 @@ done
 
 test "$GRAFANA_APPLICATION_DASHBOARD_OK" = true
 
+PROMETHEUS_SERVICE="${RELEASE}-kube-prom-prometheus"
+PROMETHEUS_HOST=""
+for attempt in $(seq 1 60); do
+    PROMETHEUS_HOST="$(kubectl -n "$NAMESPACE" get svc "$PROMETHEUS_SERVICE" \
+        -o jsonpath='{.status.loadBalancer.ingress[0].hostname}' 2>/dev/null || true)"
+    if [[ -n "$PROMETHEUS_HOST" ]]; then
+        break
+    fi
+    log_info "Waiting for the Prometheus LoadBalancer address (attempt ${attempt}/60)"
+    sleep 10
+done
+
+test -n "$PROMETHEUS_HOST"
+PROMETHEUS_URL="http://${PROMETHEUS_HOST}"
+
+PROMETHEUS_READY=false
+for attempt in $(seq 1 60); do
+    if curl --fail --silent --show-error \
+        --connect-timeout 5 --max-time 15 \
+        "${PROMETHEUS_URL}/-/ready" >/dev/null; then
+        PROMETHEUS_READY=true
+        break
+    fi
+    log_info "Waiting for Prometheus HTTP readiness (attempt ${attempt}/60)"
+    sleep 10
+done
+
+test "$PROMETHEUS_READY" = true
+
 log_section "Monitoring access"
 log_success "Prometheus and Grafana are ready in namespace ${NAMESPACE}"
 printf '  Grafana URL: %s\n' "$GRAFANA_URL"
@@ -145,3 +174,5 @@ printf '  Application dashboard: %s/d/tastekart-application/tastekart-applicatio
 printf '  Platform health dashboard: %s/d/tastekart-platform-health/tastekart-platform-health\n' "$GRAFANA_URL"
 printf '  Grafana username: admin\n'
 printf '  Grafana password: %s\n' "$GRAFANA_PASSWORD"
+printf '  Prometheus URL: %s\n' "$PROMETHEUS_URL"
+printf '  Prometheus credentials: none configured\n'

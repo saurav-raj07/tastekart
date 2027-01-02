@@ -24,7 +24,10 @@ grafana:
 prometheus:
   enabled: true
   service:
-    type: ClusterIP
+    type: LoadBalancer
+    annotations:
+      service.beta.kubernetes.io/aws-load-balancer-scheme: internet-facing
+      service.beta.kubernetes.io/aws-load-balancer-type: nlb
   prometheusSpec:
     retention: 7d
     serviceMonitorSelectorNilUsesHelmValues: false

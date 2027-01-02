@@ -251,6 +251,8 @@ Open the `TasteKart Application Monitoring` dashboard from the `GRAFANA_DASHBOAR
 
 The infrastructure dashboard is named `TasteKart Platform Health`. Its filters select cluster, namespace, deployment, pod, and node. It shows ready pods, available replicas, desired versus available deployment replicas, CPU and memory by pod, container restarts, pod lifecycle phases, HPA current versus desired replicas, unavailable replicas, ready nodes, total nodes, pending or failed pods, Prometheus targets down, node CPU and memory utilization, pod network receive/transmit rates, CPU and memory requests versus usage, Kubernetes API request rate and p95 latency, deployment replica mismatch, pod readiness by deployment, and a pod inventory table showing each pod and its node. Jenkins prints its URL as `GRAFANA_PLATFORM_HEALTH_URL`.
 
+Prometheus is also exposed through an internet-facing NLB. Jenkins prints the generated `Prometheus URL` and confirms that no Prometheus credentials are configured. Prometheus should be protected with an authenticated reverse proxy or restricted security group before using this setup beyond a demonstration environment.
+
 The final Service exposed the application through an internet-facing NLB:
 
 ~~~text
