@@ -15,7 +15,7 @@ data:
       "graphTooltip": 0,
       "panels": [
         {
-          "datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"},
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
           "fieldConfig": {"defaults": {"color": {"mode": "thresholds"}, "thresholds": {"mode": "absolute", "steps": [{"color": "red", "value": null}, {"color": "green", "value": 1}]}}, "overrides": []},
           "gridPos": {"h": 8, "w": 6, "x": 0, "y": 0},
           "id": 1,
@@ -24,7 +24,7 @@ data:
           "targets": [{"expr": "sum(kube_pod_status_ready{namespace=\"tastekart\",condition=\"true\"})", "refId": "A"}]
         },
         {
-          "datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"},
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
           "fieldConfig": {"defaults": {}, "overrides": []},
           "gridPos": {"h": 8, "w": 6, "x": 6, "y": 0},
           "id": 2,
@@ -33,7 +33,7 @@ data:
           "targets": [{"expr": "sum(kube_deployment_status_replicas_available{namespace=\"tastekart\"})", "refId": "A"}]
         },
         {
-          "datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"},
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
           "fieldConfig": {"defaults": {"unit": "percentunit"}, "overrides": []},
           "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
           "id": 3,
@@ -42,7 +42,7 @@ data:
           "targets": [{"expr": "sum by (pod) (rate(container_cpu_usage_seconds_total{namespace=\"tastekart\",container!=\"\",container!=\"POD\"}[5m]))", "legendFormat": "{{pod}}", "refId": "A"}]
         },
         {
-          "datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"},
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
           "fieldConfig": {"defaults": {"unit": "short"}, "overrides": []},
           "gridPos": {"h": 8, "w": 12, "x": 0, "y": 8},
           "id": 4,
@@ -51,7 +51,7 @@ data:
           "targets": [{"expr": "sum by (pod) (increase(kube_pod_container_status_restarts_total{namespace=\"tastekart\"}[1h]))", "legendFormat": "{{pod}}", "refId": "A"}]
         },
         {
-          "datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"},
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
           "fieldConfig": {"defaults": {"unit": "bytes"}, "overrides": []},
           "gridPos": {"h": 8, "w": 12, "x": 12, "y": 8},
           "id": 5,

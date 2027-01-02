@@ -63,6 +63,22 @@ done
 
 test "$GRAFANA_HEALTH_OK" = true
 
+GRAFANA_DATASOURCE_OK=false
+for attempt in $(seq 1 30); do
+    if curl --fail --silent --show-error \
+        --connect-timeout 5 --max-time 15 \
+        --user "admin:${GRAFANA_PASSWORD}" \
+        "${GRAFANA_URL}/api/datasources/uid/prometheus" \
+        | grep -q 'Prometheus'; then
+        GRAFANA_DATASOURCE_OK=true
+        break
+    fi
+    echo "Waiting for the Prometheus Grafana datasource (attempt ${attempt}/30)"
+    sleep 5
+done
+
+test "$GRAFANA_DATASOURCE_OK" = true
+
 GRAFANA_DASHBOARD_OK=false
 for attempt in $(seq 1 60); do
     if curl --fail --silent --show-error \
