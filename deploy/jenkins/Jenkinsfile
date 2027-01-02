@@ -33,7 +33,7 @@ pipeline {
                     test -d frontend
                     test -d deploy
                     test -f docker-compose.yml
-                    test -f deploy/kubernetes/deployments.yaml
+                    test -f deploy/helm/tastekart/Chart.yaml
                     git status --short
                     git rev-parse --short HEAD
                 '''
@@ -264,21 +264,30 @@ pipeline {
                         --from-literal=TASTEKART_ADMIN_PASSWORD="$TASTEKART_ADMIN_PASSWORD" \
                         --dry-run=client -o yaml | kubectl apply -f - >/dev/null
 
-                    sed -i \
-                        "s#REPLACE_WITH_ECR_REGISTRY#${ECR_REGISTRY}#g; s#:v1#:${IMAGE_TAG}#g" \
-                        deploy/kubernetes/deployments.yaml
-
-                    kubectl apply -f deploy/kubernetes/namespace.yaml
-                    kubectl apply -n tastekart -f deploy/kubernetes/configmap.yaml
-                    kubectl apply -n tastekart -f deploy/kubernetes/services.yaml
-                    kubectl apply -n tastekart -f deploy/kubernetes/deployments.yaml
-                    kubectl apply -n tastekart -f deploy/kubernetes/hpa.yaml
-                    kubectl apply -n tastekart -f deploy/kubernetes/pdb.yaml
-                    kubectl apply -f deploy/kubernetes/app-ingress.yaml
-
-                    for deployment in user-service catalog-service order-service partner-service app; do
-                        kubectl -n tastekart rollout status "deployment/$deployment" --timeout=5m
+                    # Adopt resources from the former kubectl-based deployment on the
+                    # first Helm rollout. This is a no-op after Helm owns the release.
+                    for resource in \
+                        configmap/tastekart-config \
+                        service/user-service service/catalog-service service/order-service service/partner-service service/tastekart \
+                        deployment/user-service deployment/catalog-service deployment/order-service deployment/partner-service deployment/app \
+                        horizontalpodautoscaler/app poddisruptionbudget/app ingress/tastekart-public; do
+                        if kubectl -n tastekart get "$resource" >/dev/null 2>&1; then
+                            kubectl -n tastekart label "$resource" app.kubernetes.io/managed-by=Helm --overwrite >/dev/null
+                            kubectl -n tastekart annotate "$resource" \
+                                meta.helm.sh/release-name=tastekart \
+                                meta.helm.sh/release-namespace=tastekart \
+                                --overwrite >/dev/null
+                        fi
                     done
+
+                    echo "Deploying TasteKart with Helm"
+                    helm upgrade --install tastekart deploy/helm/tastekart \
+                        --namespace tastekart \
+                        --create-namespace \
+                        --set-string image.registry="$ECR_REGISTRY" \
+                        --set-string image.tag="$IMAGE_TAG" \
+                        --wait \
+                        --timeout 10m
 
                     echo "✅ Kubernetes deployments are healthy and available"
 

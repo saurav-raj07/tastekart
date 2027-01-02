@@ -26,7 +26,7 @@ EKS ClusterIP Services
                          Private MongoDB EC2 :27017
 ~~~
 
-Jenkins checks out the configured Git branch, validates the code, builds five images, pushes immutable tags to ECR, deploys plain Kubernetes YAML, waits for rollouts, and tests the public /api/health endpoint.
+Jenkins checks out the configured Git branch, validates the code, builds five images, pushes immutable tags to ECR, deploys the TasteKart Helm chart, waits for rollouts, and tests the public /api/health endpoint.
 
 ## Features
 
@@ -44,7 +44,8 @@ backend/                    FastAPI gateway, services, database, shared code
 frontend/                   Customer, partner, and admin pages
 deploy/docker/              Service-specific Dockerfiles
 deploy/jenkins/             Jenkinsfile and Pipeline creation script
-deploy/kubernetes/          Plain Kubernetes manifests
+deploy/helm/tastekart/      TasteKart application Helm chart
+deploy/kubernetes/           Legacy raw Kubernetes manifests and reference documentation
 deploy/monitoring/          Prometheus, Grafana, alerts, ServiceMonitor, and dashboards
 deploy/terraform/           AWS infrastructure and EC2 user-data
 backups/                    MongoDB archive backups, when present
@@ -178,7 +179,7 @@ export JENKINS_API_TOKEN="<JENKINS_API_TOKEN>"
 2. Verify the expected application and deployment files.
 3. Compile Python, check frontend JavaScript syntax, and validate Docker Compose.
 4. Calculate a content hash for the application build inputs. Reuse the existing ECR tag when application code is unchanged; otherwise create a tag containing the Jenkins build number, UTC creation time, and content hash, then build/push only missing images.
-5. Read tastekart-prod/application from Secrets Manager, create tastekart-secrets, apply the Kubernetes manifests, and wait for all five deployments.
+5. Read tastekart-prod/application from Secrets Manager, create tastekart-secrets, deploy the TasteKart Helm chart, and wait for all five deployments.
 6. During the Deploy to Kubernetes stage, install the AWS Load Balancer Controller only if it is not already present, apply the shared ALB Ingress resources, run the Post-Deploy Health Check, and verify all four services plus MongoDB report healthy.
 
 Image tags use the format `build-<jenkins-build>-<utc-date-time>-<content-hash>`, for example `build-12-20270102-143015-8ade6b536d01abcd`. Rebuilding the same application content reuses the existing ECR images and skips Docker build and push, so README, Terraform, or Kubernetes-only changes do not create duplicate images.

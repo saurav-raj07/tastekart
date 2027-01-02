@@ -1,0 +1,73 @@
+replicaCount: 2
+
+image:
+  registry: REPLACE_WITH_ECR_REGISTRY
+  tag: v1
+  pullPolicy: IfNotPresent
+
+nameOverride: ""
+fullnameOverride: ""
+
+serviceAccount:
+  create: false
+  name: ""
+
+config:
+  MONGO_DB_NAME: tastekart
+  USER_SERVICE_URL: http://user-service:3002
+  ORDER_SERVICE_URL: http://order-service:3003
+  PARTNER_SERVICE_URL: http://partner-service:3004
+  CATALOG_SERVICE_URL: http://catalog-service:3005
+
+services:
+  user-service:
+    port: 3002
+    imageRepository: tastekart-user-service
+    resources:
+      requests: { cpu: 100m, memory: 128Mi }
+      limits: { cpu: 500m, memory: 512Mi }
+  catalog-service:
+    port: 3005
+    imageRepository: tastekart-catalog-service
+    resources:
+      requests: { cpu: 100m, memory: 128Mi }
+      limits: { cpu: 500m, memory: 512Mi }
+  order-service:
+    port: 3003
+    imageRepository: tastekart-order-service
+    resources:
+      requests: { cpu: 100m, memory: 128Mi }
+      limits: { cpu: 500m, memory: 512Mi }
+  partner-service:
+    port: 3004
+    imageRepository: tastekart-partner-service
+    resources:
+      requests: { cpu: 100m, memory: 128Mi }
+      limits: { cpu: 500m, memory: 512Mi }
+
+app:
+  imageRepository: tastekart-app
+  port: 3001
+  resources:
+    requests: { cpu: 200m, memory: 256Mi }
+    limits: { cpu: 1000m, memory: 1Gi }
+
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 6
+  targetCPUUtilizationPercentage: 70
+  scaleUpStabilizationSeconds: 30
+  scaleDownStabilizationSeconds: 300
+
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 1
+
+ingress:
+  enabled: true
+  className: alb
+  groupName: tastekart-public
+  scheme: internet-facing
+  targetType: ip
+  healthcheckPath: /api/health

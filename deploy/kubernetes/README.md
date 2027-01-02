@@ -1,16 +1,27 @@
 # TasteKart Kubernetes deployment
 
-These plain Kubernetes manifests deploy the gateway and four internal services into the tastekart namespace. The Jenkins Pipeline is the normal deployment path. MongoDB runs on the private MongoDB EC2 instance created by Terraform.
+The application is deployed with the Helm chart in `deploy/helm/tastekart`. The Jenkins Pipeline is the normal deployment path. MongoDB runs on the private MongoDB EC2 instance created by Terraform. The YAML files in this directory are retained as a reference for the original manifest-based deployment and are not used by Jenkins.
+
+## Helm deployment
+
+Jenkins runs `helm upgrade --install` with the ECR registry and immutable image tag supplied by the build. To deploy manually after creating `tastekart-secrets`:
+
+~~~bash
+helm upgrade --install tastekart ../helm/tastekart \
+  --namespace tastekart \
+  --create-namespace \
+  --set-string image.registry="${ECR_REGISTRY}" \
+  --set-string image.tag="${IMAGE_TAG}" \
+  --wait --timeout 10m
+~~~
+
+The chart keeps the existing resource names and the `tastekart-public` Ingress, so the shared ALB routes remain unchanged.
 
 ## Resources
 
-- namespace.yaml creates the tastekart namespace
-- configmap.yaml contains non-secret configuration
-- services.yaml creates five ClusterIP Services
-- app-ingress.yaml routes public application traffic through the shared AWS ALB
-- deployments.yaml creates the gateway and four microservices
-- hpa.yaml creates the gateway autoscaler
-- pdb.yaml creates the gateway disruption budget
+- `deploy/helm/tastekart/Chart.yaml` and `values.yaml` define the application chart and configurable values
+- `deploy/helm/tastekart/templates/` renders the namespace workload resources, five ClusterIP Services, HPA, PDB, and shared ALB Ingress
+- `namespace.yaml`, `configmap.yaml`, `services.yaml`, `deployments.yaml`, `app-ingress.yaml`, `hpa.yaml`, and `pdb.yaml` are legacy raw-manifest references
 
 The AWS Load Balancer Controller creates one internet-facing ALB from the Ingress resources. The application Ingress uses the group name `tastekart-public`; the monitoring Ingress in `deploy/monitoring/monitoring-ingress.yaml` uses the same group, so both Ingress resources share the same ALB.
 
@@ -60,7 +71,7 @@ TASTEKART_ADMIN_PASSWORD=$(secret_value TASTEKART_ADMIN_PASSWORD)
 Create the namespace and secret:
 
 ~~~bash
-kubectl apply -f namespace.yaml
+kubectl create namespace tastekart --dry-run=client -o yaml | kubectl apply -f -
 kubectl -n tastekart create secret generic tastekart-secrets --from-literal=MONGO_URL="$MONGO_URL" --from-literal=JWT_SECRET="$JWT_SECRET" --from-literal=SERVICE_TOKEN="$SERVICE_TOKEN" --from-literal=TASTEKART_ADMIN_EMAIL="$TASTEKART_ADMIN_EMAIL" --from-literal=TASTEKART_ADMIN_PASSWORD="$TASTEKART_ADMIN_PASSWORD" --dry-run=client -o yaml | kubectl apply -f -
 ~~~
 
@@ -72,24 +83,26 @@ export IMAGE_TAG=v1
 ./scripts/aws-ecr-scripts.sh
 ~~~
 
-Set the registry and image tag in deployments.yaml:
+Set the registry and image tag for the Helm chart:
 
 ~~~bash
 export AWS_ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
 export ECR_REGISTRY=${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com
-sed -i.bak "s#REPLACE_WITH_ECR_REGISTRY#${ECR_REGISTRY}#g; s#:v1#:${IMAGE_TAG}#g" deployments.yaml
 ~~~
 
-Apply the manifests:
+Deploy the chart:
 
 ~~~bash
-kubectl apply -f namespace.yaml
-kubectl apply -n tastekart -f configmap.yaml
-kubectl apply -n tastekart -f services.yaml
-kubectl apply -n tastekart -f deployments.yaml
-kubectl apply -n tastekart -f hpa.yaml
-kubectl apply -n tastekart -f pdb.yaml
+helm lint ../helm/tastekart
+helm upgrade --install tastekart ../helm/tastekart \
+  --namespace tastekart \
+  --create-namespace \
+  --set-string image.registry="${ECR_REGISTRY}" \
+  --set-string image.tag="${IMAGE_TAG}" \
+  --wait --timeout 10m
 ~~~
+
+The legacy raw manifests can still be applied for troubleshooting, but they are not the normal deployment path.
 
 Wait for all deployments:
 
