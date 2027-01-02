@@ -65,22 +65,21 @@ pipeline {
                         | xargs sha256sum \
                         | sha256sum \
                         | cut -c1-16)"
+                    echo "Application source hash: ${APPLICATION_SOURCE_HASH}"
 
-                    # Reuse the most recent tag for this application source hash.
-                    # This also recognizes the earlier source-<hash> tag format.
-                    EXISTING_IMAGE_TAG="$(aws ecr describe-images \
+                    # Use a stable source alias to find the build tag without requiring
+                    # ecr:ListImages. The Jenkins role already has ecr:DescribeImages.
+                    SOURCE_IMAGE_TAG="source-${APPLICATION_SOURCE_HASH}"
+                    EXISTING_TAGS_JSON="$(aws ecr describe-images \
                         --region "$AWS_REGION" \
                         --repository-name tastekart-app \
-                        --filter tagStatus=TAGGED \
-                        --query 'sort_by(imageDetails,&imagePushedAt)[].imageTags[]' \
-                        --output json 2>/dev/null \
-                        | python3 -c 'import json, sys; hash_value=sys.argv[1]; tags=json.load(sys.stdin) or []; matches=[tag for tag in tags if (tag.startswith("build-") or tag.startswith("source-")) and tag.endswith("-" + hash_value)]; print(matches[-1] if matches else "")' \
-                            "$APPLICATION_SOURCE_HASH" || true)"
+                        --image-ids "imageTag=${SOURCE_IMAGE_TAG}" \
+                        --query 'imageDetails[0].imageTags[]' \
+                        --output json 2>/dev/null || echo '[]')"
+                    EXISTING_IMAGE_TAG="$(python3 -c 'import json, sys; tags=json.load(sys.stdin) or []; matches=[tag for tag in tags if tag.startswith("build-") and tag.endswith("-" + sys.argv[1])]; print(matches[-1] if matches else "")' \
+                        "$APPLICATION_SOURCE_HASH" <<< "$EXISTING_TAGS_JSON")"
 
-                    LEGACY_IMAGE_TAG=""
-                    if [[ "$EXISTING_IMAGE_TAG" == source-* ]]; then
-                        LEGACY_IMAGE_TAG="$EXISTING_IMAGE_TAG"
-                    fi
+                    LEGACY_IMAGE_TAG="$SOURCE_IMAGE_TAG"
 
                     if [[ "$EXISTING_IMAGE_TAG" == build-* ]]; then
                         IMAGE_TAG="$EXISTING_IMAGE_TAG"
@@ -88,10 +87,14 @@ pipeline {
                     else
                         IMAGE_DATE="$(date -u +%Y%m%d-%H%M%S)"
                         IMAGE_TAG="build-${BUILD_NUMBER}-${IMAGE_DATE}-${APPLICATION_SOURCE_HASH}"
-                        if [[ -n "$LEGACY_IMAGE_TAG" ]]; then
-                            echo "No application-code changes detected; promoting legacy ECR tag ${LEGACY_IMAGE_TAG} to ${IMAGE_TAG} without rebuilding images"
+                        if aws ecr describe-images \
+                            --region "$AWS_REGION" \
+                            --repository-name tastekart-app \
+                            --image-ids "imageTag=${SOURCE_IMAGE_TAG}" >/dev/null 2>&1; then
+                            echo "No application-code changes detected; promoting legacy ECR tag ${SOURCE_IMAGE_TAG} to ${IMAGE_TAG} without rebuilding images"
                         else
                             echo "Application-code change detected; creating new ECR image tag ${IMAGE_TAG}"
+                            LEGACY_IMAGE_TAG=""
                         fi
                     fi
 
@@ -166,6 +169,30 @@ pipeline {
                     else
                         echo "Built ${IMAGES_BUILT} and promoted ${IMAGES_RETAGGED} TasteKart image(s) with tag ${IMAGE_TAG}"
                     fi
+
+                    # Keep a stable content alias so the next build can detect that
+                    # the same application source was already published.
+                    for service in app user-service catalog-service order-service partner-service; do
+                        repository="tastekart-${service}"
+                        if aws ecr describe-images \
+                            --region "$AWS_REGION" \
+                            --repository-name "$repository" \
+                            --image-ids "imageTag=${SOURCE_IMAGE_TAG}" >/dev/null 2>&1; then
+                            continue
+                        fi
+                        image_manifest="$(aws ecr batch-get-image \
+                            --region "$AWS_REGION" \
+                            --repository-name "$repository" \
+                            --image-ids "imageTag=${IMAGE_TAG}" \
+                            --query 'images[0].imageManifest' \
+                            --output text)"
+                        aws ecr put-image \
+                            --region "$AWS_REGION" \
+                            --repository-name "$repository" \
+                            --image-tag "$SOURCE_IMAGE_TAG" \
+                            --image-manifest "$image_manifest" >/dev/null
+                        echo "Added stable content alias ${repository}:${SOURCE_IMAGE_TAG}"
+                    done
                 '''
             }
         }
