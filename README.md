@@ -119,6 +119,14 @@ terraform apply tastekart-prod.tfplan
 
 The stack creates the VPC, EKS cluster tastekart-prod, managed EKS nodes, Jenkins on Amazon Linux 2023 m7i-flex.large, MongoDB on private Amazon Linux 2023 c7i-flex.large, ECR repositories, Secrets Manager configuration, IAM/security groups, and an internet-facing NLB for the gateway Service.
 
+Terraform evidence:
+
+![Terraform initialization output](evidence/terraform/tf_init_output.png)
+
+![Terraform plan output](evidence/terraform/tf_plan_output.png)
+
+![Terraform apply output](evidence/terraform/tf_apply_output.png)
+
 Useful outputs:
 
 ~~~bash
@@ -171,6 +179,23 @@ export JENKINS_API_TOKEN="<JENKINS_API_TOKEN>"
 
 Image tags include the Jenkins build number and Git commit, for example build-3-8ade6b536d01.
 
+Jenkins evidence:
+
+![Jenkins Pipeline creation](evidence/jenkins/Pipeline-created-in-jenkins.png)
+
+![Jenkins Pipeline Stage View](evidence/jenkins/pipeline-created-stage-view.png)
+
+An observed successful deployment completed with these results:
+
+~~~text
+Published TasteKart images with tag build-3-8ade6b536d01
+deployment "user-service" successfully rolled out
+deployment "catalog-service" successfully rolled out
+deployment "order-service" successfully rolled out
+deployment "partner-service" successfully rolled out
+deployment "app" successfully rolled out
+~~~
+
 Pipeline and infrastructure evidence is available in:
 
 - [Jenkins Pipeline Stage View](evidence/jenkins/pipeline-created-stage-view.png)
@@ -211,6 +236,13 @@ Open http://<LB_HOST>/ in a browser. Customer login is http://<LB_HOST>/login an
 
 ~~~bash
 aws secretsmanager get-secret-value --region ap-southeast-2 --secret-id tastekart-prod/application --query SecretString --output text | jq
+~~~
+
+The final Service exposed the application through an internet-facing NLB:
+
+~~~text
+NAME       TYPE           CLUSTER-IP      EXTERNAL-IP
+tastekart  LoadBalancer   172.20.125.52   a1504d79f3db340b080e0fcd9f0c5638-26c962f2815dfcb9.elb.ap-southeast-2.amazonaws.com
 ~~~
 
 ## MongoDB
@@ -255,6 +287,19 @@ sudo docker exec tastekart-mongo mongorestore --uri="$MONGO_URL" --gzip --archiv
 ~~~
 
 Do not use --drop unless the intention is to replace the production database completely.
+
+The restored archive produced the following result:
+
+~~~text
+finished restoring tastekart.menu_items (70 documents, 0 failures)
+finished restoring tastekart.restaurants (5 documents, 0 failures)
+finished restoring tastekart.orders (23 documents, 0 failures)
+finished restoring tastekart.partners (5 documents, 0 failures)
+finished restoring tastekart.users (2 documents, 0 failures)
+133 document(s) restored successfully. 1 document(s) failed to restore.
+~~~
+
+The single failed document was the existing `admin@tastekart.local` record rejected by the unique email index. The restore was run without `--drop`, so existing production data and the current admin account were preserved.
 
 ## Troubleshooting
 

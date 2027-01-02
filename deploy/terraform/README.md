@@ -68,6 +68,14 @@ terraform plan -var-file=terraform.tfvars -out=tastekart-prod.tfplan
 terraform apply tastekart-prod.tfplan
 ~~~
 
+Evidence from the infrastructure deployment:
+
+![Terraform initialization output](../../evidence/terraform/tf_init_output.png)
+
+![Terraform plan output](../../evidence/terraform/tf_plan_output.png)
+
+![Terraform apply output](../../evidence/terraform/tf_apply_output.png)
+
 Retrieve the state bucket name:
 
 ~~~bash
@@ -120,6 +128,10 @@ ssh -i tastekart-admin.pem ec2-user@<JENKINS_PUBLIC_IP>
 ~~~
 
 The Jenkins user-data installs Java, Jenkins, Git, Docker, Docker Compose, AWS CLI, Terraform, kubectl, Helm, Node.js, and npm. It creates /etc/kubernetes/tastekart-kubeconfig for ec2-user and jenkins.
+
+The Jenkins Pipeline evidence is available here:
+
+![Jenkins Pipeline Stage View](../../evidence/jenkins/pipeline-created-stage-view.png)
 
 ## MongoDB access
 

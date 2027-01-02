@@ -118,6 +118,18 @@ Expected health output:
 {"ok":true,"services":{"user-service":true,"catalog-service":true,"order-service":true,"partner-service":true},"database":"mongodb"}
 ~~~
 
+Observed response from the deployed application:
+
+~~~text
+{"ok": true, "services": {"user-service": true, "catalog-service": true, "order-service": true, "partner-service": true}, "database": "mongodb"}
+~~~
+
+The final gateway Service received this NLB hostname:
+
+~~~text
+a1504d79f3db340b080e0fcd9f0c5638-26c962f2815dfcb9.elb.ap-southeast-2.amazonaws.com
+~~~
+
 If the NLB hostname is pending:
 
 ~~~bash
