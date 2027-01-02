@@ -152,6 +152,8 @@ resource "aws_iam_role_policy" "jenkins" {
           "ecr:PutImage",
           "ecr:UploadLayerPart",
           "ecr:BatchGetImage",
+          "ecr:DescribeImages",
+          "ecr:ListImages",
           "ecr:DescribeRepositories",
           "ecr:CreateRepository"
         ]
