@@ -45,8 +45,20 @@ done
 
 test -n "$GRAFANA_HOST"
 GRAFANA_URL="http://${GRAFANA_HOST}"
-curl --fail --silent --show-error --retry 12 --retry-delay 5 \
-    "${GRAFANA_URL}/api/health" >/dev/null
+
+GRAFANA_HEALTH_OK=false
+for attempt in $(seq 1 60); do
+    if curl --fail --silent --show-error \
+        --connect-timeout 5 --max-time 15 \
+        "${GRAFANA_URL}/api/health" >/dev/null; then
+        GRAFANA_HEALTH_OK=true
+        break
+    fi
+    echo "Waiting for Grafana DNS and HTTP health (attempt ${attempt}/60)"
+    sleep 10
+done
+
+test "$GRAFANA_HEALTH_OK" = true
 
 GRAFANA_PASSWORD="$(kubectl -n "$NAMESPACE" get secret "${GRAFANA_SERVICE}" \
     -o jsonpath='{.data.admin-password}' | base64 --decode)"
