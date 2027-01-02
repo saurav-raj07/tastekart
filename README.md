@@ -247,7 +247,9 @@ The monitoring stack includes Prometheus, Grafana, Alertmanager, kube-state-metr
 
 The monitoring stage also creates an internet-facing Grafana NLB, serves Grafana under the `/monitoring/` path, waits for the endpoint to become reachable, verifies that both dashboards are provisioned, and prints the dashboard URL and generated credentials in the successful Jenkins console output. Grafana opens the detailed `TasteKart Application Monitoring` dashboard automatically after login. No manual Helm installation, `kubectl` verification, dashboard import, or port-forward is required.
 
-Open the `TasteKart Application Monitoring` dashboard from the `GRAFANA_DASHBOARD_URL` printed by Jenkins. Its top filters select cluster, namespace, deployment, service, and pod. It shows request rate, successful and failed response percentages, p95 latency, request rate by service, HTTP status distribution, latency by service, CPU, memory, and container restarts. The `TasteKart Overview` dashboard remains available for the infrastructure summary.
+Open the `TasteKart Application Monitoring` dashboard from the `GRAFANA_DASHBOARD_URL` printed by Jenkins. Its top filters select cluster, namespace, deployment, service, and pod. It shows request rate, successful and failed response percentages, p95 latency, request rate by service, HTTP status distribution, latency by service, CPU, memory, and container restarts.
+
+The infrastructure dashboard is named `TasteKart Platform Health`. It shows ready pods, available replicas, desired versus available deployment replicas, CPU and memory by pod, container restarts, pod lifecycle phases, HPA current versus desired replicas, and unavailable replicas by deployment. Jenkins prints its URL as `GRAFANA_PLATFORM_HEALTH_URL`.
 
 The final Service exposed the application through an internet-facing NLB:
 

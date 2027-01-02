@@ -88,12 +88,12 @@ for attempt in $(seq 1 60); do
     if curl --fail --silent --show-error \
         --connect-timeout 5 --max-time 15 \
         --user "admin:${GRAFANA_PASSWORD}" \
-        "${GRAFANA_URL}/api/dashboards/uid/tastekart-overview" \
-        | grep -q 'TasteKart Overview'; then
+        "${GRAFANA_URL}/api/dashboards/uid/tastekart-platform-health" \
+        | grep -q 'TasteKart Platform Health'; then
         GRAFANA_DASHBOARD_OK=true
         break
     fi
-    echo "Waiting for the TasteKart Overview dashboard (attempt ${attempt}/60)"
+    echo "Waiting for the TasteKart Platform Health dashboard (attempt ${attempt}/60)"
     sleep 5
 done
 
@@ -118,6 +118,6 @@ test "$GRAFANA_APPLICATION_DASHBOARD_OK" = true
 echo "Prometheus and Grafana are ready in namespace ${NAMESPACE}."
 echo "GRAFANA_URL=${GRAFANA_URL}"
 echo "GRAFANA_DASHBOARD_URL=${GRAFANA_URL}/d/tastekart-application/tastekart-application"
-echo "GRAFANA_OVERVIEW_URL=${GRAFANA_URL}/d/tastekart-overview/tastekart-overview"
+echo "GRAFANA_PLATFORM_HEALTH_URL=${GRAFANA_URL}/d/tastekart-platform-health/tastekart-platform-health"
 echo "GRAFANA_USERNAME=admin"
 echo "GRAFANA_PASSWORD=${GRAFANA_PASSWORD}"

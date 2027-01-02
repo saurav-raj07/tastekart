@@ -7,66 +7,29 @@ metadata:
     grafana_dashboard: "1"
     app.kubernetes.io/part-of: tastekart
 data:
-  tastekart-overview.json: |
+  tastekart-platform-health.json: |
     {
       "annotations": {"list": []},
       "editable": true,
-      "fiscalYearStartMonth": 0,
-      "graphTooltip": 0,
+      "graphTooltip": 1,
       "panels": [
-        {
-          "datasource": {"type": "prometheus", "uid": "prometheus"},
-          "fieldConfig": {"defaults": {"color": {"mode": "thresholds"}, "thresholds": {"mode": "absolute", "steps": [{"color": "red", "value": null}, {"color": "green", "value": 1}]}}, "overrides": []},
-          "gridPos": {"h": 8, "w": 6, "x": 0, "y": 0},
-          "id": 1,
-          "title": "Ready TasteKart Pods",
-          "type": "stat",
-          "targets": [{"expr": "sum(kube_pod_status_ready{namespace=\"tastekart\",condition=\"true\"})", "refId": "A"}]
-        },
-        {
-          "datasource": {"type": "prometheus", "uid": "prometheus"},
-          "fieldConfig": {"defaults": {}, "overrides": []},
-          "gridPos": {"h": 8, "w": 6, "x": 6, "y": 0},
-          "id": 2,
-          "title": "Available Replicas",
-          "type": "stat",
-          "targets": [{"expr": "sum(kube_deployment_status_replicas_available{namespace=\"tastekart\"})", "refId": "A"}]
-        },
-        {
-          "datasource": {"type": "prometheus", "uid": "prometheus"},
-          "fieldConfig": {"defaults": {"unit": "percentunit"}, "overrides": []},
-          "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
-          "id": 3,
-          "title": "TasteKart CPU Usage",
-          "type": "timeseries",
-          "targets": [{"expr": "sum by (pod) (rate(container_cpu_usage_seconds_total{namespace=\"tastekart\",container!=\"\",container!=\"POD\"}[5m]))", "legendFormat": "{{pod}}", "refId": "A"}]
-        },
-        {
-          "datasource": {"type": "prometheus", "uid": "prometheus"},
-          "fieldConfig": {"defaults": {"unit": "short"}, "overrides": []},
-          "gridPos": {"h": 8, "w": 12, "x": 0, "y": 8},
-          "id": 4,
-          "title": "Container Restarts (1 hour)",
-          "type": "timeseries",
-          "targets": [{"expr": "sum by (pod) (increase(kube_pod_container_status_restarts_total{namespace=\"tastekart\"}[1h]))", "legendFormat": "{{pod}}", "refId": "A"}]
-        },
-        {
-          "datasource": {"type": "prometheus", "uid": "prometheus"},
-          "fieldConfig": {"defaults": {"unit": "bytes"}, "overrides": []},
-          "gridPos": {"h": 8, "w": 12, "x": 12, "y": 8},
-          "id": 5,
-          "title": "TasteKart Memory Usage",
-          "type": "timeseries",
-          "targets": [{"expr": "sum by (pod) (container_memory_working_set_bytes{namespace=\"tastekart\",container!=\"\",container!=\"POD\"})", "legendFormat": "{{pod}}", "refId": "A"}]
-        }
+        {"datasource": {"type": "prometheus", "uid": "prometheus"}, "fieldConfig": {"defaults": {"color": {"mode": "thresholds"}, "thresholds": {"mode": "absolute", "steps": [{"color": "red", "value": null}, {"color": "green", "value": 1}]}}, "overrides": []}, "gridPos": {"h": 7, "w": 6, "x": 0, "y": 0}, "id": 1, "title": "Ready TasteKart pods", "type": "stat", "targets": [{"expr": "sum(kube_pod_status_ready{namespace=\"tastekart\",condition=\"true\"})", "refId": "A"}]},
+        {"datasource": {"type": "prometheus", "uid": "prometheus"}, "fieldConfig": {"defaults": {"color": {"mode": "thresholds"}, "thresholds": {"mode": "absolute", "steps": [{"color": "red", "value": null}, {"color": "green", "value": 1}]}}, "overrides": []}, "gridPos": {"h": 7, "w": 6, "x": 6, "y": 0}, "id": 2, "title": "Available replicas", "type": "stat", "targets": [{"expr": "sum(kube_deployment_status_replicas_available{namespace=\"tastekart\"})", "refId": "A"}]},
+        {"datasource": {"type": "prometheus", "uid": "prometheus"}, "fieldConfig": {"defaults": {"unit": "short"}, "overrides": []}, "gridPos": {"h": 7, "w": 12, "x": 12, "y": 0}, "id": 3, "title": "Deployment availability", "type": "timeseries", "targets": [{"expr": "kube_deployment_status_replicas_available{namespace=\"tastekart\"}", "legendFormat": "available {{deployment}}", "refId": "A"}, {"expr": "kube_deployment_spec_replicas{namespace=\"tastekart\"}", "legendFormat": "desired {{deployment}}", "refId": "B"}]},
+        {"datasource": {"type": "prometheus", "uid": "prometheus"}, "fieldConfig": {"defaults": {"unit": "percentunit"}, "overrides": []}, "gridPos": {"h": 9, "w": 12, "x": 0, "y": 7}, "id": 4, "title": "CPU usage by pod", "type": "timeseries", "targets": [{"expr": "sum by (pod) (rate(container_cpu_usage_seconds_total{namespace=\"tastekart\",container!=\"\",container!=\"POD\"}[5m]))", "legendFormat": "{{pod}}", "refId": "A"}]},
+        {"datasource": {"type": "prometheus", "uid": "prometheus"}, "fieldConfig": {"defaults": {"unit": "bytes"}, "overrides": []}, "gridPos": {"h": 9, "w": 12, "x": 12, "y": 7}, "id": 5, "title": "Memory usage by pod", "type": "timeseries", "targets": [{"expr": "sum by (pod) (container_memory_working_set_bytes{namespace=\"tastekart\",container!=\"\",container!=\"POD\"})", "legendFormat": "{{pod}}", "refId": "A"}]},
+        {"datasource": {"type": "prometheus", "uid": "prometheus"}, "fieldConfig": {"defaults": {"unit": "short"}, "overrides": []}, "gridPos": {"h": 9, "w": 12, "x": 0, "y": 16}, "id": 6, "title": "Container restarts in the last hour", "type": "timeseries", "targets": [{"expr": "sum by (pod) (increase(kube_pod_container_status_restarts_total{namespace=\"tastekart\"}[1h]))", "legendFormat": "{{pod}}", "refId": "A"}]},
+        {"datasource": {"type": "prometheus", "uid": "prometheus"}, "fieldConfig": {"defaults": {"unit": "short"}, "overrides": []}, "gridPos": {"h": 9, "w": 12, "x": 12, "y": 16}, "id": 7, "title": "Pods by lifecycle phase", "type": "timeseries", "targets": [{"expr": "sum by (phase) (kube_pod_status_phase{namespace=\"tastekart\",phase=~\"Pending|Running|Failed|Unknown\"})", "legendFormat": "{{phase}}", "refId": "A"}]},
+        {"datasource": {"type": "prometheus", "uid": "prometheus"}, "fieldConfig": {"defaults": {"unit": "short"}, "overrides": []}, "gridPos": {"h": 9, "w": 12, "x": 0, "y": 25}, "id": 8, "title": "HPA current versus desired replicas", "type": "timeseries", "targets": [{"expr": "kube_horizontalpodautoscaler_status_current_replicas{namespace=\"tastekart\"}", "legendFormat": "current {{horizontalpodautoscaler}}", "refId": "A"}, {"expr": "kube_horizontalpodautoscaler_status_desired_replicas{namespace=\"tastekart\"}", "legendFormat": "desired {{horizontalpodautoscaler}}", "refId": "B"}]},
+        {"datasource": {"type": "prometheus", "uid": "prometheus"}, "fieldConfig": {"defaults": {"unit": "short"}, "overrides": []}, "gridPos": {"h": 9, "w": 12, "x": 12, "y": 25}, "id": 9, "title": "Unavailable replicas by deployment", "type": "timeseries", "targets": [{"expr": "kube_deployment_status_replicas_unavailable{namespace=\"tastekart\"}", "legendFormat": "{{deployment}}", "refId": "A"}]}
       ],
       "refresh": "30s",
       "schemaVersion": 39,
       "style": "dark",
-      "tags": ["tastekart", "kubernetes"],
+      "tags": ["tastekart", "kubernetes", "platform-health"],
       "templating": {"list": []},
       "time": {"from": "now-1h", "to": "now"},
-      "title": "TasteKart Overview",
-      "uid": "tastekart-overview",
+      "title": "TasteKart Platform Health",
+      "uid": "tastekart-platform-health",
       "version": 1
     }
