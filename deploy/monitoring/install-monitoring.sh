@@ -160,19 +160,47 @@ done
 test -n "$PROMETHEUS_HOST"
 PROMETHEUS_URL="http://${PROMETHEUS_HOST}"
 
+# Validate Prometheus through the Kubernetes API instead of its public NLB.
+# Jenkins can reach the EKS API, while the NLB may not be reachable from the
+# Jenkins subnet or may still be converging its target health. This check
+# verifies the actual Prometheus Service and pod without making the pipeline
+# depend on external load-balancer routing.
+PROMETHEUS_LOCAL_PORT=19090
+PROMETHEUS_PORT_FORWARD_LOG="$(mktemp)"
+PROMETHEUS_PORT_FORWARD_PID=""
+cleanup_prometheus_port_forward() {
+    if [[ -n "$PROMETHEUS_PORT_FORWARD_PID" ]]; then
+        kill "$PROMETHEUS_PORT_FORWARD_PID" >/dev/null 2>&1 || true
+        wait "$PROMETHEUS_PORT_FORWARD_PID" >/dev/null 2>&1 || true
+    fi
+    rm -f "$PROMETHEUS_PORT_FORWARD_LOG"
+}
+trap cleanup_prometheus_port_forward EXIT
+
+kubectl -n "$NAMESPACE" port-forward "svc/${PROMETHEUS_SERVICE}" \
+    "${PROMETHEUS_LOCAL_PORT}:9090" >"$PROMETHEUS_PORT_FORWARD_LOG" 2>&1 &
+PROMETHEUS_PORT_FORWARD_PID=$!
+
 PROMETHEUS_READY=false
 for attempt in $(seq 1 60); do
     if curl --fail --silent --show-error \
         --connect-timeout 5 --max-time 15 \
-        "${PROMETHEUS_URL}/-/ready" >/dev/null; then
+        "http://127.0.0.1:${PROMETHEUS_LOCAL_PORT}/-/ready" >/dev/null; then
         PROMETHEUS_READY=true
         break
     fi
-    log_info "Waiting for Prometheus HTTP readiness (attempt ${attempt}/60)"
+    log_info "Waiting for Prometheus HTTP readiness through Kubernetes (attempt ${attempt}/60)"
     sleep 10
 done
 
-test "$PROMETHEUS_READY" = true
+if [[ "$PROMETHEUS_READY" != true ]]; then
+    log_info "Prometheus port-forward output:"
+    sed 's/^/  /' "$PROMETHEUS_PORT_FORWARD_LOG" || true
+    exit 1
+fi
+
+cleanup_prometheus_port_forward
+trap - EXIT
 
 log_section "Monitoring access"
 log_success "Prometheus and Grafana are ready in namespace ${NAMESPACE}"

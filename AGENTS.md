@@ -45,6 +45,12 @@ bash -n <script-file>
 
 Do not apply Terraform infrastructure or deploy to AWS unless explicitly requested.
 
+## Documentation
+
+Whenever a code change changes the process, deployment workflow, setup steps, operational behavior, or introduces a new technique, update the relevant `README.md` in the same change.
+
+Documentation updates should explain the new behavior and include any commands or configuration required by the user. Do not leave README instructions describing the old workflow.
+
 ## Security and secrets
 
 - Never commit `.env` files, credentials, passwords, tokens, kubeconfig files, Terraform state, or private keys.
