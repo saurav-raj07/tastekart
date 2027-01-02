@@ -2,6 +2,9 @@ grafana:
   enabled: true
   adminUser: admin
   grafana.ini:
+    server:
+      root_url: "%(protocol)s://%(domain)s/monitoring/"
+      serve_from_sub_path: true
     dashboards:
       default_home_dashboard_path: /tmp/dashboards/tastekart-application.json
   service:

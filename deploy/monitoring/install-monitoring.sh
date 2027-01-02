@@ -48,7 +48,7 @@ for attempt in $(seq 1 60); do
 done
 
 test -n "$GRAFANA_HOST"
-GRAFANA_URL="http://${GRAFANA_HOST}"
+GRAFANA_URL="http://${GRAFANA_HOST}/monitoring"
 GRAFANA_PASSWORD="$(kubectl -n "$NAMESPACE" get secret "${GRAFANA_SERVICE}" \
     -o jsonpath='{.data.admin-password}' | base64 --decode)"
 test -n "$GRAFANA_PASSWORD"
