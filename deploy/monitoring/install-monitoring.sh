@@ -52,7 +52,7 @@ log_success "Alert rules, Grafana dashboards, and ServiceMonitor are configured"
 kubectl -n "$NAMESPACE" rollout status deployment/"$RELEASE"-grafana --timeout=5m >/dev/null
 log_success "Grafana deployment is ready"
 log_info "Monitoring pods:"
-kubectl -n "$NAMESPACE" get pods --label-selector="app.kubernetes.io/instance=${RELEASE}" \
+kubectl -n "$NAMESPACE" get pods --selector="app.kubernetes.io/instance=${RELEASE}" \
     --output=custom-columns='NAME:.metadata.name,READY:.status.containerStatuses[*].ready,STATUS:.status.phase' \
     --no-headers | sed 's/^/  /'
 kubectl -n "$NAMESPACE" get prometheusrule tastekart-application-alerts >/dev/null
