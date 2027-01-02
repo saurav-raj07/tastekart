@@ -138,7 +138,7 @@ done
 
 test "$GRAFANA_APPLICATION_DASHBOARD_OK" = true
 
-PROMETHEUS_SERVICE="${RELEASE}-kube-prometheus-prometheus"
+PROMETHEUS_SERVICE="${RELEASE}-kube-prometheus"
 PROMETHEUS_HOST=""
 if ! kubectl -n "$NAMESPACE" get svc "$PROMETHEUS_SERVICE" >/dev/null 2>&1; then
     log_info "Prometheus Service ${PROMETHEUS_SERVICE} was not found"
