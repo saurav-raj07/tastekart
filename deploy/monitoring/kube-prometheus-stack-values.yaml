@@ -8,10 +8,7 @@ grafana:
     dashboards:
       default_home_dashboard_path: /tmp/dashboards/tastekart-application.json
   service:
-    type: LoadBalancer
-    annotations:
-      service.beta.kubernetes.io/aws-load-balancer-scheme: internet-facing
-      service.beta.kubernetes.io/aws-load-balancer-type: nlb
+    type: ClusterIP
   persistence:
     enabled: false
   sidecar:
@@ -24,12 +21,11 @@ grafana:
 prometheus:
   enabled: true
   service:
-    type: LoadBalancer
-    annotations:
-      service.beta.kubernetes.io/aws-load-balancer-scheme: internet-facing
-      service.beta.kubernetes.io/aws-load-balancer-type: nlb
+    type: ClusterIP
   prometheusSpec:
     retention: 7d
+    externalUrl: /prometheus/
+    routePrefix: /prometheus/
     serviceMonitorSelectorNilUsesHelmValues: false
     serviceMonitorNamespaceSelector: {}
     ruleSelectorNilUsesHelmValues: false

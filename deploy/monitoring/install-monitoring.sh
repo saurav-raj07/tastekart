@@ -47,6 +47,7 @@ kubectl apply -f deploy/monitoring/prometheus-rules.yaml >/dev/null
 kubectl apply -f deploy/monitoring/tastekart-dashboard-configmap.yaml >/dev/null
 kubectl apply -f deploy/monitoring/tastekart-application-dashboard-configmap.yaml >/dev/null
 kubectl apply -f deploy/monitoring/tastekart-service-monitor.yaml >/dev/null
+kubectl apply -f deploy/monitoring/monitoring-ingress.yaml >/dev/null
 log_success "Alert rules, Grafana dashboards, and ServiceMonitor are configured"
 
 kubectl -n "$NAMESPACE" rollout status deployment/"$RELEASE"-grafana --timeout=5m >/dev/null
@@ -59,19 +60,19 @@ kubectl -n "$NAMESPACE" get prometheusrule tastekart-application-alerts >/dev/nu
 log_success "Prometheus alert rules are ready"
 
 GRAFANA_SERVICE="${RELEASE}-grafana"
-GRAFANA_HOST=""
+PUBLIC_HOST=""
 for attempt in $(seq 1 60); do
-    GRAFANA_HOST="$(kubectl -n "$NAMESPACE" get svc "$GRAFANA_SERVICE" \
+    PUBLIC_HOST="$(kubectl -n "$NAMESPACE" get ingress tastekart-monitoring-public \
         -o jsonpath='{.status.loadBalancer.ingress[0].hostname}' 2>/dev/null || true)"
-    if [[ -n "$GRAFANA_HOST" ]]; then
+    if [[ -n "$PUBLIC_HOST" ]]; then
         break
     fi
-    log_info "Waiting for the Grafana LoadBalancer address (attempt ${attempt}/60)"
+    log_info "Waiting for the shared ALB address (attempt ${attempt}/60)"
     sleep 10
 done
 
-test -n "$GRAFANA_HOST"
-GRAFANA_URL="http://${GRAFANA_HOST}/monitoring"
+test -n "$PUBLIC_HOST"
+GRAFANA_URL="http://${PUBLIC_HOST}/monitoring"
 GRAFANA_PASSWORD="$(kubectl -n "$NAMESPACE" get secret "${GRAFANA_SERVICE}" \
     -o jsonpath='{.data.admin-password}' | base64 --decode)"
 test -n "$GRAFANA_PASSWORD"
@@ -139,29 +140,16 @@ done
 test "$GRAFANA_APPLICATION_DASHBOARD_OK" = true
 
 PROMETHEUS_SERVICE="${RELEASE}-kube-prometheus"
-PROMETHEUS_HOST=""
 if ! kubectl -n "$NAMESPACE" get svc "$PROMETHEUS_SERVICE" >/dev/null 2>&1; then
     log_info "Prometheus Service ${PROMETHEUS_SERVICE} was not found"
     log_info "Services currently present in ${NAMESPACE}:"
     kubectl -n "$NAMESPACE" get svc -o wide | sed 's/^/  /'
     exit 1
 fi
+PROMETHEUS_URL="http://${PUBLIC_HOST}/prometheus/"
 
-for attempt in $(seq 1 60); do
-    PROMETHEUS_HOST="$(kubectl -n "$NAMESPACE" get svc "$PROMETHEUS_SERVICE" \
-        -o jsonpath='{.status.loadBalancer.ingress[0].hostname}' 2>/dev/null || true)"
-    if [[ -n "$PROMETHEUS_HOST" ]]; then
-        break
-    fi
-    log_info "Waiting for the Prometheus LoadBalancer address (attempt ${attempt}/60)"
-    sleep 10
-done
-
-test -n "$PROMETHEUS_HOST"
-PROMETHEUS_URL="http://${PROMETHEUS_HOST}"
-
-# Validate Prometheus through the Kubernetes API instead of its public NLB.
-# Jenkins can reach the EKS API, while the NLB may not be reachable from the
+# Validate Prometheus through the Kubernetes API instead of its public ALB.
+# Jenkins can reach the EKS API, while the ALB may not be reachable from the
 # Jenkins subnet or may still be converging its target health. This check
 # verifies the actual Prometheus Service and pod without making the pipeline
 # depend on external load-balancer routing.
@@ -204,6 +192,7 @@ trap - EXIT
 
 log_section "Monitoring access"
 log_success "Prometheus and Grafana are ready in namespace ${NAMESPACE}"
+printf '  Shared ALB host: %s\n' "$PUBLIC_HOST"
 printf '  Grafana URL: %s\n' "$GRAFANA_URL"
 printf '  Application dashboard: %s/d/tastekart-application/tastekart-application\n' "$GRAFANA_URL"
 printf '  Platform health dashboard: %s/d/tastekart-platform-health/tastekart-platform-health\n' "$GRAFANA_URL"

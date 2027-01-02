@@ -13,8 +13,17 @@ This directory provisions the AWS infrastructure used by TasteKart.
 | MongoDB | Amazon Linux 2023, private c7i-flex.large |
 | EKS nodes | c7i-flex.large by default |
 | State | Encrypted, versioned S3 bucket |
+| ALB controller | IAM role for the AWS Load Balancer Controller |
 
-MongoDB is private. EKS nodes and Jenkins can reach it; it is not exposed to the public internet.
+MongoDB is private. EKS nodes and Jenkins can reach it; it is not exposed to the public internet. The Jenkins pipeline installs the AWS Load Balancer Controller and creates one shared ALB for the application, Grafana, and Prometheus.
+
+After applying Terraform, the Deploy to Kubernetes stage installs the controller with Helm only during the first deployment when it is absent. The application and monitoring Ingress resources use the shared group name `tastekart-public`, so the controller provisions one ALB with these routes:
+
+~~~text
+/             -> TasteKart application
+/monitoring/  -> Grafana
+/prometheus/  -> Prometheus
+~~~
 
 ## Configure AWS
 

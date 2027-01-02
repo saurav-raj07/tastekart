@@ -8,10 +8,13 @@ TasteKart is a food-delivery web application with a customer storefront, partner
 Browser
    |
    v
-Internet-facing AWS Network Load Balancer
+One internet-facing AWS Application Load Balancer
    |
    v
-EKS Service: tastekart (port 80 -> gateway port 3001)
+Ingress paths: /, /monitoring/, /prometheus/
+   |
+   v
+EKS ClusterIP Services
    |
    +-- app / API gateway        :3001
    +-- user-service             :3002
@@ -118,7 +121,7 @@ terraform plan -var-file=terraform.tfvars -out=tastekart-prod.tfplan
 terraform apply tastekart-prod.tfplan
 ~~~
 
-The stack creates the VPC, EKS cluster tastekart-prod, managed EKS nodes, Jenkins on Amazon Linux 2023 m7i-flex.large, MongoDB on private Amazon Linux 2023 c7i-flex.large, ECR repositories, Secrets Manager configuration, IAM/security groups, and an internet-facing NLB for the gateway Service.
+The stack creates the VPC, EKS cluster tastekart-prod, managed EKS nodes, Jenkins on Amazon Linux 2023 m7i-flex.large, MongoDB on private Amazon Linux 2023 c7i-flex.large, ECR repositories, Secrets Manager configuration, IAM/security groups, and the IAM role required by the AWS Load Balancer Controller.
 
 Terraform evidence:
 
@@ -176,7 +179,7 @@ export JENKINS_API_TOKEN="<JENKINS_API_TOKEN>"
 3. Compile Python, check frontend JavaScript syntax, and validate Docker Compose.
 4. Calculate a content hash for the application build inputs. Reuse the existing ECR tag when application code is unchanged; otherwise create a tag containing the Jenkins build number, UTC creation time, and content hash, then build/push only missing images.
 5. Read tastekart-prod/application from Secrets Manager, create tastekart-secrets, apply the Kubernetes manifests, and wait for all five deployments.
-6. Run the Post-Deploy Health Check, wait for the NLB hostname, call /api/health, and verify all four services plus MongoDB report healthy.
+6. During the Deploy to Kubernetes stage, install the AWS Load Balancer Controller only if it is not already present, apply the shared ALB Ingress resources, run the Post-Deploy Health Check, and verify all four services plus MongoDB report healthy.
 
 Image tags use the format `build-<jenkins-build>-<utc-date-time>-<content-hash>`, for example `build-12-20270102-143015-8ade6b536d01abcd`. Rebuilding the same application content reuses the existing ECR images and skips Docker build and push, so README, Terraform, or Kubernetes-only changes do not create duplicate images.
 
@@ -228,12 +231,12 @@ kubectl get nodes
 ## Access the deployed application
 
 ~~~bash
-export LB_HOST=$(kubectl -n tastekart get svc tastekart -o jsonpath='{.status.loadBalancer.ingress[0].hostname}')
-echo "$LB_HOST"
-curl -f "http://${LB_HOST}/api/health"
+export ALB_HOST=$(kubectl -n tastekart get ingress tastekart-public -o jsonpath='{.status.loadBalancer.ingress[0].hostname}')
+echo "$ALB_HOST"
+curl -f "http://${ALB_HOST}/api/health"
 ~~~
 
-Open http://<LB_HOST>/ in a browser. Customer login is http://<LB_HOST>/login and admin login is http://<LB_HOST>/admin. Use TASTEKART_ADMIN_EMAIL and TASTEKART_ADMIN_PASSWORD from the Secrets Manager secret on /admin. Create a customer account through /login.
+Open http://<ALB_HOST>/ in a browser. Customer login is http://<ALB_HOST>/login and admin login is http://<ALB_HOST>/admin. Use TASTEKART_ADMIN_EMAIL and TASTEKART_ADMIN_PASSWORD from the Secrets Manager secret on /admin. Create a customer account through /login.
 
 ~~~bash
 aws secretsmanager get-secret-value --region ap-southeast-2 --secret-id tastekart-prod/application --query SecretString --output text | jq
@@ -245,19 +248,20 @@ Monitoring is installed automatically by the Jenkins Pipeline after the Kubernet
 
 The monitoring stack includes Prometheus, Grafana, Alertmanager, kube-state-metrics, node-exporter, Kubernetes dashboards, application metrics, and alerts for unavailable deployments, pod restarts, no ready TasteKart pods, and high CPU usage. All five FastAPI applications expose Prometheus metrics at `/metrics`; the pipeline creates a `ServiceMonitor` that scrapes those endpoints automatically.
 
-The monitoring stage also creates an internet-facing Grafana NLB, serves Grafana under the `/monitoring/` path, waits for the endpoint to become reachable, verifies that both dashboards are provisioned, and prints the dashboard URL and generated credentials in the successful Jenkins console output. Grafana opens the detailed `TasteKart Application Monitoring` dashboard automatically after login. No manual Helm installation, `kubectl` verification, dashboard import, or port-forward is required.
+The monitoring stage uses the AWS Load Balancer Controller and shares one internet-facing ALB with the application. It serves Grafana under the `/monitoring/` path, waits for the endpoint to become reachable, verifies that both dashboards are provisioned, and prints the dashboard URL and generated credentials in the successful Jenkins console output. Grafana opens the detailed `TasteKart Application Monitoring` dashboard automatically after login. No manual Helm installation, `kubectl` verification, dashboard import, or port-forward is required.
 
 Open the `TasteKart Application Monitoring` dashboard from the `GRAFANA_DASHBOARD_URL` printed by Jenkins. Its top filters select cluster, namespace, deployment, service, and pod. It shows request rate, successful and failed response percentages, p95 latency, request rate by service, HTTP status distribution, latency by service, CPU, memory, and container restarts.
 
 The infrastructure dashboard is named `TasteKart Platform Health`. Its filters select cluster, namespace, deployment, pod, and node. It shows ready pods, available replicas, desired versus available deployment replicas, CPU and memory by pod, container restarts, pod lifecycle phases, HPA current versus desired replicas, unavailable replicas, ready nodes, total nodes, pending or failed pods, Prometheus targets down, node CPU and memory utilization, pod network receive/transmit rates, CPU and memory requests versus usage, Kubernetes API request rate and p95 latency, deployment replica mismatch, pod readiness by deployment, and a pod inventory table showing each pod and its node. Jenkins prints its URL as `GRAFANA_PLATFORM_HEALTH_URL`.
 
-Prometheus is also exposed through an internet-facing NLB. Jenkins prints the generated `Prometheus URL` and confirms that no Prometheus credentials are configured. During the pipeline, Prometheus readiness is checked through a temporary Kubernetes port-forward from Jenkins rather than by depending on public NLB routing; this keeps deployment validation reliable when the NLB is not reachable from the Jenkins subnet. Prometheus should be protected with an authenticated reverse proxy or restricted security group before using this setup beyond a demonstration environment.
+Prometheus is exposed through the same ALB under `/prometheus/` on its default internal HTTP port `9090`. Jenkins prints the URL and confirms that no Prometheus username or password is configured. During the pipeline, Prometheus readiness is checked through a temporary Kubernetes port-forward from Jenkins, while the ALB provides the browser route. Prometheus should be protected with an authenticated reverse proxy or restricted security group before using this setup beyond a demonstration environment.
 
-The final Service exposed the application through an internet-facing NLB:
+The application, Grafana, and Prometheus share one internet-facing ALB:
 
 ~~~text
-NAME       TYPE           CLUSTER-IP      EXTERNAL-IP
-tastekart  LoadBalancer   172.20.125.52   a1504d79f3db340b080e0fcd9f0c5638-26c962f2815dfcb9.elb.ap-southeast-2.amazonaws.com
+Application: http://<ALB_HOST>/
+Grafana:     http://<ALB_HOST>/monitoring/
+Prometheus:  http://<ALB_HOST>/prometheus/
 ~~~
 
 ## MongoDB

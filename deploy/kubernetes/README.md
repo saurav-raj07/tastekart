@@ -6,17 +6,13 @@ These plain Kubernetes manifests deploy the gateway and four internal services i
 
 - namespace.yaml creates the tastekart namespace
 - configmap.yaml contains non-secret configuration
-- services.yaml creates four ClusterIP Services and the gateway LoadBalancer Service
+- services.yaml creates five ClusterIP Services
+- app-ingress.yaml routes public application traffic through the shared AWS ALB
 - deployments.yaml creates the gateway and four microservices
 - hpa.yaml creates the gateway autoscaler
 - pdb.yaml creates the gateway disruption budget
 
-The gateway Service is an internet-facing AWS Network Load Balancer:
-
-~~~yaml
-service.beta.kubernetes.io/aws-load-balancer-scheme: internet-facing
-service.beta.kubernetes.io/aws-load-balancer-type: nlb
-~~~
+The AWS Load Balancer Controller creates one internet-facing ALB from the Ingress resources. The application Ingress uses the group name `tastekart-public`; the monitoring Ingress in `deploy/monitoring/monitoring-ingress.yaml` uses the same group, so both Ingress resources share the same ALB.
 
 ## Configure kubectl
 
@@ -108,8 +104,8 @@ kubectl -n tastekart get pods -o wide
 kubectl -n tastekart get deployments
 kubectl -n tastekart get svc
 kubectl -n tastekart get hpa
-export LB_HOST=$(kubectl -n tastekart get svc tastekart -o jsonpath='{.status.loadBalancer.ingress[0].hostname}')
-curl -f http://${LB_HOST}/api/health
+export ALB_HOST=$(kubectl -n tastekart get ingress tastekart-public -o jsonpath='{.status.loadBalancer.ingress[0].hostname}')
+curl -f http://${ALB_HOST}/api/health
 ~~~
 
 Expected health output:
@@ -124,16 +120,18 @@ Observed response from the deployed application:
 {"ok": true, "services": {"user-service": true, "catalog-service": true, "order-service": true, "partner-service": true}, "database": "mongodb"}
 ~~~
 
-The final gateway Service received this NLB hostname:
+The final application is accessed through the shared ALB:
 
 ~~~text
-a1504d79f3db340b080e0fcd9f0c5638-26c962f2815dfcb9.elb.ap-southeast-2.amazonaws.com
+http://<ALB_HOST>/
+http://<ALB_HOST>/monitoring/
+http://<ALB_HOST>/prometheus/
 ~~~
 
-If the NLB hostname is pending:
+If the ALB hostname is pending:
 
 ~~~bash
-kubectl -n tastekart describe svc tastekart
+kubectl -n tastekart describe ingress tastekart-public
 kubectl -n tastekart get events --sort-by=.lastTimestamp
 ~~~
 
