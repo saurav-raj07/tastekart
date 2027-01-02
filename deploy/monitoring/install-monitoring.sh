@@ -6,34 +6,57 @@ NAMESPACE="monitoring"
 RELEASE="tastekart-monitoring"
 CHART="prometheus-community/kube-prometheus-stack"
 
+log_section() {
+    printf '\n===== %s =====\n' "$1"
+}
+
+log_info() {
+    printf '  %s\n' "$1"
+}
+
+log_success() {
+    printf '✅ %s\n' "$1"
+}
+
 test -f deploy/monitoring/kube-prometheus-stack-values.yaml
 test -f deploy/monitoring/prometheus-rules.yaml
 test -f deploy/monitoring/tastekart-dashboard-configmap.yaml
 test -f deploy/monitoring/tastekart-application-dashboard-configmap.yaml
 test -f deploy/monitoring/tastekart-service-monitor.yaml
 
+log_section "Monitoring deployment"
+log_info "Preparing the Prometheus community Helm repository"
 helm repo add prometheus-community https://prometheus-community.github.io/helm-charts >/dev/null 2>&1 || true
 helm repo update >/dev/null
+log_success "Helm repository is ready"
 
 helm upgrade --install "$RELEASE" "$CHART" \
     --namespace "$NAMESPACE" \
     --create-namespace \
     --values deploy/monitoring/kube-prometheus-stack-values.yaml \
     --wait \
-    --timeout 10m
+    --timeout 10m >/dev/null
+log_success "Release ${RELEASE} has been upgraded"
 
 kubectl wait --for=condition=Established \
     crd/prometheusrules.monitoring.coreos.com \
-    --timeout=180s
+    --timeout=180s >/dev/null
+log_success "PrometheusRule CRD is ready"
 
-kubectl apply -f deploy/monitoring/prometheus-rules.yaml
-kubectl apply -f deploy/monitoring/tastekart-dashboard-configmap.yaml
-kubectl apply -f deploy/monitoring/tastekart-application-dashboard-configmap.yaml
-kubectl apply -f deploy/monitoring/tastekart-service-monitor.yaml
+kubectl apply -f deploy/monitoring/prometheus-rules.yaml >/dev/null
+kubectl apply -f deploy/monitoring/tastekart-dashboard-configmap.yaml >/dev/null
+kubectl apply -f deploy/monitoring/tastekart-application-dashboard-configmap.yaml >/dev/null
+kubectl apply -f deploy/monitoring/tastekart-service-monitor.yaml >/dev/null
+log_success "Alert rules, Grafana dashboards, and ServiceMonitor are configured"
 
-kubectl -n "$NAMESPACE" rollout status deployment/"$RELEASE"-grafana --timeout=5m
-kubectl -n "$NAMESPACE" get pods
-kubectl -n "$NAMESPACE" get prometheusrule tastekart-application-alerts
+kubectl -n "$NAMESPACE" rollout status deployment/"$RELEASE"-grafana --timeout=5m >/dev/null
+log_success "Grafana deployment is ready"
+log_info "Monitoring pods:"
+kubectl -n "$NAMESPACE" get pods --label-selector="app.kubernetes.io/instance=${RELEASE}" \
+    --output=custom-columns='NAME:.metadata.name,READY:.status.containerStatuses[*].ready,STATUS:.status.phase' \
+    --no-headers | sed 's/^/  /'
+kubectl -n "$NAMESPACE" get prometheusrule tastekart-application-alerts >/dev/null
+log_success "Prometheus alert rules are ready"
 
 GRAFANA_SERVICE="${RELEASE}-grafana"
 GRAFANA_HOST=""
@@ -43,7 +66,7 @@ for attempt in $(seq 1 60); do
     if [[ -n "$GRAFANA_HOST" ]]; then
         break
     fi
-    echo "Waiting for the Grafana LoadBalancer address (attempt ${attempt}/60)"
+    log_info "Waiting for the Grafana LoadBalancer address (attempt ${attempt}/60)"
     sleep 10
 done
 
@@ -61,7 +84,7 @@ for attempt in $(seq 1 60); do
         GRAFANA_HEALTH_OK=true
         break
     fi
-    echo "Waiting for Grafana DNS and HTTP health (attempt ${attempt}/60)"
+    log_info "Waiting for Grafana HTTP health (attempt ${attempt}/60)"
     sleep 10
 done
 
@@ -77,7 +100,7 @@ for attempt in $(seq 1 30); do
         GRAFANA_DATASOURCE_OK=true
         break
     fi
-    echo "Waiting for the Prometheus Grafana datasource (attempt ${attempt}/30)"
+    log_info "Waiting for the Prometheus Grafana datasource (attempt ${attempt}/30)"
     sleep 5
 done
 
@@ -93,7 +116,7 @@ for attempt in $(seq 1 60); do
         GRAFANA_DASHBOARD_OK=true
         break
     fi
-    echo "Waiting for the TasteKart Platform Health dashboard (attempt ${attempt}/60)"
+    log_info "Waiting for the TasteKart Platform Health dashboard (attempt ${attempt}/60)"
     sleep 5
 done
 
@@ -109,15 +132,16 @@ for attempt in $(seq 1 60); do
         GRAFANA_APPLICATION_DASHBOARD_OK=true
         break
     fi
-    echo "Waiting for the TasteKart Application Monitoring dashboard (attempt ${attempt}/60)"
+    log_info "Waiting for the TasteKart Application Monitoring dashboard (attempt ${attempt}/60)"
     sleep 5
 done
 
 test "$GRAFANA_APPLICATION_DASHBOARD_OK" = true
 
-echo "✅ Release ${RELEASE} has been upgraded. Prometheus and Grafana are ready in namespace ${NAMESPACE}."
-echo "GRAFANA_URL=${GRAFANA_URL}"
-echo "GRAFANA_DASHBOARD_URL=${GRAFANA_URL}/d/tastekart-application/tastekart-application"
-echo "GRAFANA_PLATFORM_HEALTH_URL=${GRAFANA_URL}/d/tastekart-platform-health/tastekart-platform-health"
-echo "GRAFANA_USERNAME=admin"
-echo "GRAFANA_PASSWORD=${GRAFANA_PASSWORD}"
+log_section "Monitoring access"
+log_success "Prometheus and Grafana are ready in namespace ${NAMESPACE}"
+printf '  Grafana URL: %s\n' "$GRAFANA_URL"
+printf '  Application dashboard: %s/d/tastekart-application/tastekart-application\n' "$GRAFANA_URL"
+printf '  Platform health dashboard: %s/d/tastekart-platform-health/tastekart-platform-health\n' "$GRAFANA_URL"
+printf '  Grafana username: admin\n'
+printf '  Grafana password: %s\n' "$GRAFANA_PASSWORD"
