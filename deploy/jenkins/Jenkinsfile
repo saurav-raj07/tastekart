@@ -65,25 +65,28 @@ pipeline {
                         | xargs sha256sum \
                         | sha256sum \
                         | cut -c1-16)"
-                    IMAGE_TAG="source-${APPLICATION_SOURCE_HASH}"
-                    printf 'IMAGE_TAG=%s\n' "$IMAGE_TAG" > image-tag.env
 
-                    ALL_IMAGES_EXIST=true
-                    for service in app user-service catalog-service order-service partner-service; do
-                        repository="tastekart-${service}"
-                        if ! aws ecr describe-images \
-                            --region "$AWS_REGION" \
-                            --repository-name "$repository" \
-                            --image-ids "imageTag=${IMAGE_TAG}" >/dev/null 2>&1; then
-                            ALL_IMAGES_EXIST=false
-                            break
-                        fi
-                    done
+                    # Reuse the most recent build tag for this application source hash.
+                    # This lets Kubernetes-only changes deploy without creating images.
+                    EXISTING_IMAGE_TAG="$(aws ecr describe-images \
+                        --region "$AWS_REGION" \
+                        --repository-name tastekart-app \
+                        --filter tagStatus=TAGGED \
+                        --query 'sort_by(imageDetails,&imagePushedAt)[].imageTags[]' \
+                        --output json 2>/dev/null \
+                        | python3 -c 'import json, sys; hash_value=sys.argv[1]; tags=json.load(sys.stdin) or []; matches=[tag for tag in tags if tag.startswith("build-") and tag.endswith("-" + hash_value)]; print(matches[-1] if matches else "")' \
+                            "$APPLICATION_SOURCE_HASH" || true)"
 
-                    if [[ "$ALL_IMAGES_EXIST" == true ]]; then
-                        echo "Application source ${APPLICATION_SOURCE_HASH} already exists in ECR; skipping Docker build and push"
-                        exit 0
+                    if [[ -n "$EXISTING_IMAGE_TAG" ]]; then
+                        IMAGE_TAG="$EXISTING_IMAGE_TAG"
+                        echo "No application-code changes detected for hash ${APPLICATION_SOURCE_HASH}; reusing ECR image tag ${IMAGE_TAG}"
+                    else
+                        IMAGE_DATE="$(date -u +%Y%m%d-%H%M%S)"
+                        IMAGE_TAG="build-${BUILD_NUMBER}-${IMAGE_DATE}-${APPLICATION_SOURCE_HASH}"
+                        echo "Application-code change detected; creating new ECR image tag ${IMAGE_TAG}"
                     fi
+
+                    printf 'IMAGE_TAG=%s\n' "$IMAGE_TAG" > image-tag.env
 
                     aws ecr get-login-password --region "$AWS_REGION" \
                         | docker login --username AWS --password-stdin "$ECR_REGISTRY"
@@ -96,9 +99,18 @@ pipeline {
                         [partner-service]='deploy/docker/Dockerfile.partner-service'
                     )
 
+                    IMAGES_BUILT=0
                     for service in app user-service catalog-service order-service partner-service; do
                         repository="tastekart-${service}"
                         image="${ECR_REGISTRY}/${repository}:${IMAGE_TAG}"
+
+                        if aws ecr describe-images \
+                            --region "$AWS_REGION" \
+                            --repository-name "$repository" \
+                            --image-ids "imageTag=${IMAGE_TAG}" >/dev/null 2>&1; then
+                            echo "ECR image already exists; skipping ${repository}:${IMAGE_TAG}"
+                            continue
+                        fi
 
                         echo "Checking ECR repository ${repository}"
                         aws ecr describe-repositories \
@@ -113,9 +125,14 @@ pipeline {
 
                         echo "Pushing ${image}"
                         docker push "$image"
+                        IMAGES_BUILT=$((IMAGES_BUILT + 1))
                     done
 
-                    echo "Published TasteKart images with content tag ${IMAGE_TAG} to ${ECR_REGISTRY}"
+                    if [[ "$IMAGES_BUILT" == 0 ]]; then
+                        echo "No Docker images were built or pushed; application images are unchanged"
+                    else
+                        echo "Built and pushed ${IMAGES_BUILT} TasteKart image(s) with tag ${IMAGE_TAG} to ${ECR_REGISTRY}"
+                    fi
                 '''
             }
         }
