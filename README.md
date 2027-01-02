@@ -151,7 +151,7 @@ Do not commit terraform.tfvars, backend.hcl, PEM files, Terraform state, plans, 
 ssh -i tastekart-admin.pem ec2-user@<JENKINS_PUBLIC_IP>
 ~~~
 
-Open http://<JENKINS_PUBLIC_IP>:8080. Jenkins is provisioned by Terraform user-data with Java, Jenkins, Git, Docker, Docker Compose, AWS CLI, Terraform, kubectl, Helm, Node.js, and npm. Both ec2-user and jenkins can use /etc/kubernetes/tastekart-kubeconfig.
+Open http://<JENKINS_PUBLIC_IP>:8080. Jenkins is provisioned by Terraform user-data with Java, Jenkins, Git, Docker, Docker Compose, AWS CLI, Terraform, Ansible, kubectl, Helm, Node.js, and npm. Both ec2-user and jenkins can use /etc/kubernetes/tastekart-kubeconfig.
 
 ## Create the Jenkins Pipeline
 
@@ -178,9 +178,10 @@ export JENKINS_API_TOKEN="<JENKINS_API_TOKEN>"
 1. Checkout repository.
 2. Verify the expected application and deployment files.
 3. Compile Python, check frontend JavaScript syntax, and validate Docker Compose.
-4. Calculate a content hash for the application build inputs. Reuse the existing ECR tag when application code is unchanged; otherwise create a tag containing the Jenkins build number, UTC creation time, and content hash, then build/push only missing images.
-5. Read tastekart-prod/application from Secrets Manager, create tastekart-secrets, deploy the TasteKart Helm chart, and wait for all five deployments.
-6. During the Deploy to Kubernetes stage, install the AWS Load Balancer Controller only if it is not already present, apply the shared ALB Ingress resources, run the Post-Deploy Health Check, and verify all four services plus MongoDB report healthy.
+4. Optionally run Ansible configuration management when `RUN_ANSIBLE` is enabled and a prepared inventory/key are supplied.
+5. Calculate a content hash for the application build inputs. Reuse the existing ECR tag when application code is unchanged; otherwise create a tag containing the Jenkins build number, UTC creation time, and content hash, then build/push only missing images.
+6. Read tastekart-prod/application from Secrets Manager, create tastekart-secrets, deploy the TasteKart Helm chart, and wait for all five deployments.
+7. During the Deploy to Kubernetes stage, install the AWS Load Balancer Controller only if it is not already present, apply the shared ALB Ingress resources, run the Post-Deploy Health Check, and verify all four services plus MongoDB report healthy.
 
 Image tags use the format `build-<jenkins-build>-<utc-date-time>-<content-hash>`, for example `build-12-20270102-143015-8ade6b536d01abcd`. Rebuilding the same application content reuses the existing ECR images and skips Docker build and push, so README, Terraform, or Kubernetes-only changes do not create duplicate images.
 

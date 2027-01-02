@@ -19,6 +19,7 @@ update_system() {
         wget \
         git \
         unzip \
+        ansible-core \
         java-21-amazon-corretto \
         nodejs \
         npm \
@@ -213,6 +214,7 @@ validate_installations() {
     docker compose version
     kubectl version --client
     helm version
+    ansible-playbook --version
 
     echo "Checking services..."
     systemctl is-active docker

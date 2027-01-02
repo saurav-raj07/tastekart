@@ -1,0 +1,27 @@
+---
+- name: Install common Amazon Linux packages
+  ansible.builtin.dnf:
+    name:
+      - ca-certificates
+      - curl-minimal
+      - git
+      - unzip
+    state: present
+
+- name: Ensure Docker is enabled and running
+  ansible.builtin.systemd_service:
+    name: docker
+    enabled: true
+    state: started
+
+- name: Read the local passwd database
+  ansible.builtin.getent:
+    database: passwd
+
+- name: Add configured users to the Docker group
+  ansible.builtin.user:
+    name: "{{ item }}"
+    groups: docker
+    append: true
+  loop: "{{ docker_users }}"
+  when: item in ansible_facts.getent_passwd

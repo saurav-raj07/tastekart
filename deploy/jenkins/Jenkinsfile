@@ -1,6 +1,24 @@
 pipeline {
     agent any
 
+    parameters {
+        booleanParam(
+            name: 'RUN_ANSIBLE',
+            defaultValue: false,
+            description: 'Run the optional Ansible EC2 configuration stage using the prepared inventory and SSH key paths.'
+        )
+        string(
+            name: 'ANSIBLE_INVENTORY_FILE',
+            defaultValue: '/etc/ansible/tastekart-inventory.yml',
+            description: 'Absolute path to the Ansible inventory on the Jenkins agent.'
+        )
+        string(
+            name: 'ANSIBLE_PRIVATE_KEY_FILE',
+            defaultValue: '/etc/ansible/tastekart-admin.pem',
+            description: 'Absolute path to the SSH private key on the Jenkins agent.'
+        )
+    }
+
     options {
         skipDefaultCheckout(true)
         timestamps()
@@ -49,6 +67,39 @@ pipeline {
                         node --check "$file"
                     done
                     docker compose config --quiet
+                '''
+            }
+        }
+
+        stage('Configuration Management (Ansible)') {
+            when {
+                expression { params.RUN_ANSIBLE == true }
+            }
+            steps {
+                sh '''#!/usr/bin/env bash
+                    set -euo pipefail
+                    ANSIBLE_VENV="${WORKSPACE}/.ansible-venv"
+                    if [[ ! -x "${ANSIBLE_VENV}/bin/ansible-playbook" ]]; then
+                        echo "Bootstrapping Ansible in the Jenkins workspace"
+                        python3 -m venv "$ANSIBLE_VENV"
+                        "${ANSIBLE_VENV}/bin/python" -m pip install \
+                            --disable-pip-version-check \
+                            --quiet \
+                            ansible-core
+                    fi
+
+                    test -f "$ANSIBLE_INVENTORY_FILE"
+                    test -f "$ANSIBLE_PRIVATE_KEY_FILE"
+                    chmod 400 "$ANSIBLE_PRIVATE_KEY_FILE"
+                    "${ANSIBLE_VENV}/bin/ansible-playbook" \
+                        -i "$ANSIBLE_INVENTORY_FILE" \
+                        deploy/ansible/playbooks/site.yml \
+                        --private-key "$ANSIBLE_PRIVATE_KEY_FILE" \
+                        --syntax-check
+                    "${ANSIBLE_VENV}/bin/ansible-playbook" \
+                        -i "$ANSIBLE_INVENTORY_FILE" \
+                        deploy/ansible/playbooks/site.yml \
+                        --private-key "$ANSIBLE_PRIVATE_KEY_FILE"
                 '''
             }
         }

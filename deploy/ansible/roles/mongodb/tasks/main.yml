@@ -1,0 +1,37 @@
+---
+- name: Check the MongoDB data volume
+  ansible.builtin.command: docker volume inspect tastekart-mongo-data
+  register: mongodb_volume
+  changed_when: false
+  failed_when: false
+
+- name: Ensure the MongoDB data volume exists
+  ansible.builtin.command: docker volume create tastekart-mongo-data
+  when: mongodb_volume.rc != 0
+
+- name: Check the MongoDB container
+  ansible.builtin.command: docker inspect tastekart-mongo
+  register: mongodb_container
+  changed_when: false
+  failed_when: false
+
+- name: Check whether the MongoDB container is running
+  ansible.builtin.command: docker inspect --format '{{.State.Running}}' tastekart-mongo
+  register: mongodb_running
+  changed_when: false
+  failed_when: false
+  when: mongodb_container.rc == 0
+
+- name: Start the existing MongoDB container when stopped
+  ansible.builtin.command: docker start tastekart-mongo
+  when:
+    - mongodb_container.rc == 0
+    - mongodb_running.stdout | trim != 'true'
+
+- name: Validate MongoDB responds to a ping
+  ansible.builtin.command:
+    cmd: >-
+      docker exec tastekart-mongo mongosh --quiet
+      --eval 'db.adminCommand({ ping: 1 })'
+  when: mongodb_container.rc == 0
+  changed_when: false

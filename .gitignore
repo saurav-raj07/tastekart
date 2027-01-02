@@ -17,3 +17,4 @@ terraform.tfvars
 *.tfplan
 *.log
 *.pem
+deploy/ansible/inventory/hosts.yml

@@ -1,0 +1,19 @@
+---
+- name: Configure all TasteKart EC2 hosts
+  hosts: all
+  become: true
+  gather_facts: true
+  roles:
+    - common
+
+- name: Configure the Jenkins controller
+  hosts: jenkins
+  become: true
+  roles:
+    - jenkins
+
+- name: Configure the MongoDB host
+  hosts: mongodb
+  become: true
+  roles:
+    - mongodb

@@ -1,0 +1,60 @@
+---
+- name: Install Jenkins runtime dependencies
+  ansible.builtin.dnf:
+    name:
+      - java-21-amazon-corretto
+      - nodejs
+      - npm
+      - docker
+    state: present
+
+- name: Download kubectl
+  ansible.builtin.get_url:
+    url: "https://dl.k8s.io/release/{{ kubectl_version }}/bin/linux/amd64/kubectl"
+    dest: /usr/local/bin/kubectl
+    mode: "0755"
+    owner: root
+    group: root
+
+- name: Download Helm archive
+  ansible.builtin.get_url:
+    url: "https://get.helm.sh/helm-v{{ helm_version }}-linux-amd64.tar.gz"
+    dest: "/tmp/helm-v{{ helm_version }}-linux-amd64.tar.gz"
+    mode: "0644"
+
+- name: Extract Helm
+  ansible.builtin.unarchive:
+    src: "/tmp/helm-v{{ helm_version }}-linux-amd64.tar.gz"
+    dest: /tmp
+    remote_src: true
+    creates: /tmp/linux-amd64/helm
+
+- name: Install Helm binary
+  ansible.builtin.copy:
+    src: /tmp/linux-amd64/helm
+    dest: /usr/local/bin/helm
+    remote_src: true
+    mode: "0755"
+    owner: root
+    group: root
+
+- name: Check whether Jenkins is installed
+  ansible.builtin.stat:
+    path: /usr/lib/systemd/system/jenkins.service
+  register: jenkins_service
+
+- name: Ensure Jenkins is enabled and running
+  ansible.builtin.systemd_service:
+    name: jenkins
+    enabled: true
+    state: started
+  when: jenkins_service.stat.exists
+
+- name: Validate Jenkins host tooling
+  ansible.builtin.command: "{{ item.command }}"
+  loop:
+    - { name: java, command: java -version }
+    - { name: docker, command: docker --version }
+    - { name: kubectl, command: kubectl version --client }
+    - { name: helm, command: helm version }
+  changed_when: false
