@@ -21,4 +21,15 @@ export GIT_CREDENTIALS_ID="tastekart-git"
 ./deploy/jenkins/tastekart-deployment-end-to-end-pipeline.sh
 ```
 
-The application pipeline itself is in [`Jenkinsfile`](Jenkinsfile). Add Docker, ECR, Kubernetes, and post-deployment stages there as the capstone implementation progresses.
+The application pipeline itself is in [`Jenkinsfile`](Jenkinsfile). Its stages are:
+
+1. Checkout repository
+2. Verify checkout
+3. Application checks
+4. Calculate the application content hash and build/push images to ECR only when that tag is missing
+5. Deploy to Kubernetes
+6. Post-Deploy Health Check
+
+The final health-check stage waits for the AWS LoadBalancer hostname, calls `/api/health`, prints the response, and fails the build unless the gateway reports `ok: true`, MongoDB reports healthy, and all four internal services report healthy.
+
+Image tags are deterministic content tags. The hash covers `backend`, `frontend`, `deploy/docker`, `Dockerfile`, `docker-compose.yml`, and `scripts`. If all five matching tags already exist in ECR, Jenkins skips Docker build and push and deploys the existing images.

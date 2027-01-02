@@ -173,11 +173,11 @@ export JENKINS_API_TOKEN="<JENKINS_API_TOKEN>"
 1. Checkout repository.
 2. Verify the expected application and deployment files.
 3. Compile Python, check frontend JavaScript syntax, and validate Docker Compose.
-4. Build and push tastekart-app, tastekart-user-service, tastekart-catalog-service, tastekart-order-service, and tastekart-partner-service to ECR.
+4. Calculate a content hash for the application build inputs. Build and push the five TasteKart images only when that content tag is not already present in ECR.
 5. Read tastekart-prod/application from Secrets Manager, create tastekart-secrets, apply the Kubernetes manifests, and wait for all five deployments.
-6. Wait for the NLB hostname and call /api/health.
+6. Run the Post-Deploy Health Check, wait for the NLB hostname, call /api/health, and verify all four services plus MongoDB report healthy.
 
-Image tags include the Jenkins build number and Git commit, for example build-3-8ade6b536d01.
+Image tags use the application source hash, for example `source-8ade6b536d01abcd`. Rebuilding the same application content reuses the existing ECR images and skips Docker build and push, so README, Terraform, or Kubernetes-only changes do not create duplicate images.
 
 Jenkins evidence:
 
@@ -188,7 +188,7 @@ Jenkins evidence:
 An observed successful deployment completed with these results:
 
 ~~~text
-Published TasteKart images with tag build-3-8ade6b536d01
+Published TasteKart images with content tag source-8ade6b536d01abcd
 deployment "user-service" successfully rolled out
 deployment "catalog-service" successfully rolled out
 deployment "order-service" successfully rolled out

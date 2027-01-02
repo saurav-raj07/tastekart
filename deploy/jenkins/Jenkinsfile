@@ -60,8 +60,30 @@ pipeline {
 
                     AWS_ACCOUNT_ID="$(aws sts get-caller-identity --query Account --output text)"
                     ECR_REGISTRY="${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com"
-                    SOURCE_REVISION="$(git rev-parse --short=12 HEAD)"
-                    IMAGE_TAG="build-${BUILD_NUMBER}-${SOURCE_REVISION}"
+                    APPLICATION_SOURCE_HASH="$(git ls-files backend frontend deploy/docker Dockerfile docker-compose.yml scripts \
+                        | sort \
+                        | xargs sha256sum \
+                        | sha256sum \
+                        | cut -c1-16)"
+                    IMAGE_TAG="source-${APPLICATION_SOURCE_HASH}"
+                    printf 'IMAGE_TAG=%s\n' "$IMAGE_TAG" > image-tag.env
+
+                    ALL_IMAGES_EXIST=true
+                    for service in app user-service catalog-service order-service partner-service; do
+                        repository="tastekart-${service}"
+                        if ! aws ecr describe-images \
+                            --region "$AWS_REGION" \
+                            --repository-name "$repository" \
+                            --image-ids "imageTag=${IMAGE_TAG}" >/dev/null 2>&1; then
+                            ALL_IMAGES_EXIST=false
+                            break
+                        fi
+                    done
+
+                    if [[ "$ALL_IMAGES_EXIST" == true ]]; then
+                        echo "Application source ${APPLICATION_SOURCE_HASH} already exists in ECR; skipping Docker build and push"
+                        exit 0
+                    fi
 
                     aws ecr get-login-password --region "$AWS_REGION" \
                         | docker login --username AWS --password-stdin "$ECR_REGISTRY"
@@ -93,7 +115,7 @@ pipeline {
                         docker push "$image"
                     done
 
-                    echo "Published TasteKart images with tag ${IMAGE_TAG} to ${ECR_REGISTRY}"
+                    echo "Published TasteKart images with content tag ${IMAGE_TAG} to ${ECR_REGISTRY}"
                 '''
             }
         }
@@ -105,8 +127,9 @@ pipeline {
 
                     AWS_ACCOUNT_ID="$(aws sts get-caller-identity --query Account --output text)"
                     ECR_REGISTRY="${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com"
-                    SOURCE_REVISION="$(git rev-parse --short=12 HEAD)"
-                    IMAGE_TAG="build-${BUILD_NUMBER}-${SOURCE_REVISION}"
+                    test -f image-tag.env
+                    # shellcheck disable=SC1091
+                    source image-tag.env
                     KUBECONFIG_FILE="${WORKSPACE}/kubeconfig"
 
                     aws eks update-kubeconfig \
@@ -168,6 +191,26 @@ pipeline {
                         kubectl -n tastekart rollout status "deployment/$deployment" --timeout=5m
                     done
 
+                    unset SECRET_JSON MONGO_URL JWT_SECRET SERVICE_TOKEN \
+                        TASTEKART_ADMIN_EMAIL TASTEKART_ADMIN_PASSWORD
+                '''
+            }
+        }
+
+        stage('Post-Deploy Health Check') {
+            steps {
+                sh '''#!/usr/bin/env bash
+                    set -euo pipefail
+
+                    KUBECONFIG_FILE="${WORKSPACE}/kubeconfig"
+                    HEALTH_RESPONSE_FILE="${WORKSPACE}/tastekart-health-response.json"
+
+                    aws eks update-kubeconfig \
+                        --region "$AWS_REGION" \
+                        --name "$EKS_CLUSTER_NAME" \
+                        --kubeconfig "$KUBECONFIG_FILE" >/dev/null
+                    export KUBECONFIG="$KUBECONFIG_FILE"
+
                     LOAD_BALANCER_HOST=""
                     for attempt in $(seq 1 30); do
                         LOAD_BALANCER_HOST="$(kubectl -n tastekart get svc tastekart \
@@ -180,12 +223,34 @@ pipeline {
                     done
 
                     test -n "$LOAD_BALANCER_HOST"
-                    echo "Testing TasteKart health endpoint at http://${LOAD_BALANCER_HOST}/api/health"
-                    curl --fail --retry 10 --retry-delay 5 \
-                        "http://${LOAD_BALANCER_HOST}/api/health"
+                    HEALTH_URL="http://${LOAD_BALANCER_HOST}/api/health"
+                    echo "Testing TasteKart health endpoint: ${HEALTH_URL}"
 
-                    unset SECRET_JSON MONGO_URL JWT_SECRET SERVICE_TOKEN \
-                        TASTEKART_ADMIN_EMAIL TASTEKART_ADMIN_PASSWORD
+                    curl --fail --silent --show-error \
+                        --retry 10 --retry-delay 5 \
+                        --output "$HEALTH_RESPONSE_FILE" \
+                        "$HEALTH_URL"
+
+                    echo 'Health response:'
+                    cat "$HEALTH_RESPONSE_FILE"
+
+                    python3 - "$HEALTH_RESPONSE_FILE" <<'PY'
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as response_file:
+    response = json.load(response_file)
+
+expected_services = {"user-service", "catalog-service", "order-service", "partner-service"}
+services = response.get("services", {})
+failed_services = sorted(name for name in expected_services if services.get(name) is not True)
+
+if response.get("ok") is not True or response.get("database") != "mongodb" or failed_services:
+    print(f"Health check failed: {response}", file=sys.stderr)
+    raise SystemExit(1)
+
+print("Post-deploy health check passed: all services and MongoDB are healthy.")
+PY
                 '''
             }
         }
