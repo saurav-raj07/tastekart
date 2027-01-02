@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+NAMESPACE="monitoring"
+RELEASE="tastekart-monitoring"
+CHART="prometheus-community/kube-prometheus-stack"
+
+test -f deploy/monitoring/kube-prometheus-stack-values.yaml
+test -f deploy/monitoring/prometheus-rules.yaml
+test -f deploy/monitoring/tastekart-dashboard-configmap.yaml
+
+helm repo add prometheus-community https://prometheus-community.github.io/helm-charts >/dev/null 2>&1 || true
+helm repo update >/dev/null
+
+helm upgrade --install "$RELEASE" "$CHART" \
+    --namespace "$NAMESPACE" \
+    --create-namespace \
+    --values deploy/monitoring/kube-prometheus-stack-values.yaml \
+    --wait \
+    --timeout 10m
+
+kubectl wait --for=condition=Established \
+    crd/prometheusrules.monitoring.coreos.com \
+    --timeout=180s
+
+kubectl apply -f deploy/monitoring/prometheus-rules.yaml
+kubectl apply -f deploy/monitoring/tastekart-dashboard-configmap.yaml
+
+kubectl -n "$NAMESPACE" rollout status deployment/"$RELEASE"-grafana --timeout=5m
+kubectl -n "$NAMESPACE" get pods
+kubectl -n "$NAMESPACE" get prometheusrule tastekart-application-alerts
+
+GRAFANA_SERVICE="${RELEASE}-grafana"
+GRAFANA_HOST=""
+for attempt in $(seq 1 60); do
+    GRAFANA_HOST="$(kubectl -n "$NAMESPACE" get svc "$GRAFANA_SERVICE" \
+        -o jsonpath='{.status.loadBalancer.ingress[0].hostname}' 2>/dev/null || true)"
+    if [[ -n "$GRAFANA_HOST" ]]; then
+        break
+    fi
+    echo "Waiting for the Grafana LoadBalancer address (attempt ${attempt}/60)"
+    sleep 10
+done
+
+test -n "$GRAFANA_HOST"
+GRAFANA_URL="http://${GRAFANA_HOST}"
+curl --fail --silent --show-error --retry 12 --retry-delay 5 \
+    "${GRAFANA_URL}/api/health" >/dev/null
+
+GRAFANA_PASSWORD="$(kubectl -n "$NAMESPACE" get secret "${GRAFANA_SERVICE}" \
+    -o jsonpath='{.data.admin-password}' | base64 --decode)"
+test -n "$GRAFANA_PASSWORD"
+
+echo "Prometheus and Grafana are ready in namespace ${NAMESPACE}."
+echo "GRAFANA_URL=${GRAFANA_URL}"
+echo "GRAFANA_USERNAME=admin"
+echo "GRAFANA_PASSWORD=${GRAFANA_PASSWORD}"

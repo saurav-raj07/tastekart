@@ -238,6 +238,16 @@ Open http://<LB_HOST>/ in a browser. Customer login is http://<LB_HOST>/login an
 aws secretsmanager get-secret-value --region ap-southeast-2 --secret-id tastekart-prod/application --query SecretString --output text | jq
 ~~~
 
+## Monitoring with Prometheus and Grafana
+
+Monitoring is installed automatically by the Jenkins Pipeline after the Kubernetes deployment. The pipeline installs or upgrades the `kube-prometheus-stack` Helm release, applies TasteKart alert rules, and loads the TasteKart Grafana dashboard.
+
+The monitoring stack includes Prometheus, Grafana, Alertmanager, kube-state-metrics, node-exporter, Kubernetes dashboards, and alerts for unavailable deployments, pod restarts, no ready TasteKart pods, and high CPU usage.
+
+The monitoring stage also creates an internet-facing Grafana NLB, waits for the endpoint to become reachable, validates `/api/health`, and prints the Grafana URL and generated credentials in the successful Jenkins console output. No manual Helm installation, `kubectl` verification, or port-forward is required.
+
+Open the `TasteKart Overview` dashboard from the `GRAFANA_URL` printed by Jenkins. It shows ready pods, available replicas, CPU, memory, and restart activity.
+
 The final Service exposed the application through an internet-facing NLB:
 
 ~~~text

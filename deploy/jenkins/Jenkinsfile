@@ -274,6 +274,15 @@ pipeline {
             }
         }
 
+        stage('Install or update monitoring') {
+            steps {
+                sh '''#!/usr/bin/env bash
+                    set -euo pipefail
+                    ./deploy/monitoring/install-monitoring.sh
+                '''
+            }
+        }
+
         stage('Post-Deploy Health Check') {
             steps {
                 sh '''#!/usr/bin/env bash

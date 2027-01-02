@@ -1,0 +1,51 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: tastekart-application-alerts
+  namespace: monitoring
+  labels:
+    release: tastekart-monitoring
+    app.kubernetes.io/part-of: tastekart
+spec:
+  groups:
+    - name: tastekart.application
+      rules:
+        - alert: TasteKartDeploymentUnavailable
+          expr: kube_deployment_status_replicas_unavailable{namespace="tastekart"} > 0
+          for: 5m
+          labels:
+            severity: warning
+            application: tastekart
+          annotations:
+            summary: TasteKart deployment has unavailable replicas
+            description: '{{ $labels.deployment }} has unavailable replicas in the tastekart namespace.'
+
+        - alert: TasteKartPodCrashLooping
+          expr: increase(kube_pod_container_status_restarts_total{namespace="tastekart"}[10m]) > 2
+          for: 5m
+          labels:
+            severity: critical
+            application: tastekart
+          annotations:
+            summary: TasteKart pod is restarting repeatedly
+            description: '{{ $labels.pod }} in the tastekart namespace restarted more than twice in ten minutes.'
+
+        - alert: TasteKartNoReadyPods
+          expr: sum(kube_pod_status_ready{namespace="tastekart",condition="true"}) == 0
+          for: 3m
+          labels:
+            severity: critical
+            application: tastekart
+          annotations:
+            summary: TasteKart has no ready pods
+            description: No TasteKart pod has been ready for three minutes.
+
+        - alert: TasteKartHighCPU
+          expr: sum(rate(container_cpu_usage_seconds_total{namespace="tastekart",container!="",container!="POD"}[5m])) > 1.5
+          for: 10m
+          labels:
+            severity: warning
+            application: tastekart
+          annotations:
+            summary: TasteKart CPU usage is high
+            description: TasteKart containers are using more than 1.5 CPU cores for ten minutes.

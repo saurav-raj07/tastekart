@@ -28,8 +28,11 @@ The application pipeline itself is in [`Jenkinsfile`](Jenkinsfile). Its stages a
 3. Application checks
 4. Reuse the existing application image tag or create a build/date/hash tag, then build/push only missing images
 5. Deploy to Kubernetes
-6. Post-Deploy Health Check
+6. Install or update monitoring
+7. Post-Deploy Health Check
 
 The final health-check stage waits for the AWS LoadBalancer hostname, calls `/api/health`, prints the response, and fails the build unless the gateway reports `ok: true`, MongoDB reports healthy, and all four internal services report healthy.
 
 Image tags use `build-<jenkins-build>-<utc-date-time>-<content-hash>`. The hash covers `backend`, `frontend`, `deploy/docker`, `Dockerfile`, `docker-compose.yml`, and `scripts`. If application content is unchanged, Jenkins finds and reuses the latest tag for that hash. If a tag is only partially present, it skips existing repositories and builds/pushes only the missing images. Kubernetes-only changes therefore continue through deployment without duplicate image creation.
+
+The monitoring stage runs `deploy/monitoring/install-monitoring.sh`, which installs or upgrades the Prometheus/Grafana Helm release, applies the TasteKart alert rules and Grafana dashboard, creates the Grafana NLB, waits for Grafana to respond, and prints the access URL and generated credentials automatically.
